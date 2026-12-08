@@ -44,7 +44,10 @@
             color: #24292e;
         }
 
-        .form-group input {
+        .form-group input[type="text"],
+        .form-group input[type="url"],
+        .form-group input[type="email"],
+        .form-group input[type="password"] {
             width: 100%;
             padding: 10px;
             border: 1px solid #ddd;
@@ -64,6 +67,22 @@
             margin-top: 4px;
             color: #666;
             font-size: 12px;
+        }
+
+        .form-group .choice {
+            display: block;
+            font-weight: normal;
+            font-size: 13px;
+            margin: 2px 0;
+        }
+
+        .sheet-list {
+            max-height: 110px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 6px 8px;
+            margin-top: 4px;
         }
 
         .btn {
@@ -96,6 +115,14 @@
             background: #5a6268;
         }
 
+        .btn-danger {
+            background: #dc3545;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
         .success {
             color: #28a745;
             font-size: 14px;
@@ -103,6 +130,7 @@
             padding: 8px;
             background: #d4edda;
             border-radius: 4px;
+            word-break: break-word;
         }
 
         .error {
@@ -112,6 +140,7 @@
             padding: 8px;
             background: #f8d7da;
             border-radius: 4px;
+            word-break: break-word;
         }
 
         .info-box {
@@ -168,9 +197,9 @@
         <div class="info-box">
             <h3>Setup Instructions</h3>
             <ol>
-                <li>Create a GitHub repository with at least one commit in it</li>
-                <li>Generate a Personal Access Token with <strong>Contents: read and write</strong> on that repository</li>
-                <li>Enter the repository URL and token below, then press Test Connection</li>
+                <li>Create a GitHub repository (it may be empty; private is fine)</li>
+                <li>Generate a fine-grained Personal Access Token with <strong>Contents: read and write</strong> on that repository</li>
+                <li>Enter the repository and token below, then press Test Connection</li>
             </ol>
             <p style="margin-top: 8px;">
                 Snapshots work without any of this — GitHub settings are only needed for Push and Pull.
@@ -178,11 +207,11 @@
             </p>
         </div>
 
-        <form id="settingsForm">
+        <form id="settingsForm" novalidate>
             <div class="form-group">
                 <label for="repoUrl">GitHub Repository URL:</label>
                 <input type="url" id="repoUrl" placeholder="https://github.com/username/repository">
-                <small>Leave empty to disable GitHub sync</small>
+                <small>https://github.com/owner/repository or owner/repository. Leave empty to disable GitHub sync.</small>
             </div>
 
             <div class="form-group">
@@ -190,147 +219,225 @@
                     GitHub Personal Access Token:
                     <span id="tokenStatus" class="token-status token-not-configured">Not configured</span>
                 </label>
-                <input type="password" id="githubToken" placeholder="Enter your GitHub token">
-                <small>GitHub Settings → Developer settings → Personal access tokens. Stored per user, never in the document.</small>
+                <input type="password" id="githubToken" autocomplete="off" placeholder="Enter your GitHub token">
+                <small>GitHub Settings → Developer settings → Personal access tokens. Stored per user, never in the document, and never shown again.</small>
             </div>
 
             <div class="form-group">
                 <label for="pathPrefix">Folder inside the repository (optional):</label>
-                <input type="text" id="pathPrefix" placeholder="data/sheets">
+                <input type="text" id="pathPrefix" maxlength="200" placeholder="data/sheets">
                 <small>CSV files are written here. Leave empty to use the repository root.</small>
             </div>
 
             <div class="form-group">
+                <label>Sheets to push:</label>
+                <label class="choice"><input type="radio" name="sheetMode" value="all" checked onchange="toggleSheetList()"> All sheets (except the "(GitSheet)" copies made by Restore and Pull)</label>
+                <label class="choice"><input type="radio" name="sheetMode" value="some" onchange="toggleSheetList()"> Only these sheets:</label>
+                <div id="sheetList" class="sheet-list" style="display: none;"></div>
+                <small>Each pushed sheet becomes one CSV file on GitHub. Snapshots always include every sheet.</small>
+            </div>
+
+            <div class="form-group">
                 <label for="userName">Commit Author Name:</label>
-                <input type="text" id="userName" placeholder="Your Name">
-                <small>Recorded on snapshots and sent to GitHub as the committer</small>
+                <input type="text" id="userName" maxlength="100" placeholder="Your Name">
+                <small>Recorded on snapshots and sent to GitHub as the commit author</small>
             </div>
 
             <div class="form-group">
                 <label for="userEmail">Commit Author Email:</label>
-                <input type="email" id="userEmail" placeholder="your.email@example.com">
-                <small>GitHub rejects invalid committer emails — leave both fields empty to use the token owner's identity</small>
+                <input type="email" id="userEmail" maxlength="254" placeholder="your.email@example.com">
+                <small>GitHub rejects invalid author emails — leave both fields empty to use the token owner's identity</small>
             </div>
 
             <div class="button-row">
-                <button type="button" class="btn" onclick="saveSettings()">Save Settings</button>
-                <button type="button" class="btn btn-secondary" onclick="testConnection()">Test Connection</button>
+                <button type="button" class="btn" id="saveButton" onclick="saveSettings()">Save Settings</button>
+                <button type="button" class="btn btn-secondary" id="testButton" onclick="testConnection()">Test Connection</button>
                 <button type="button" class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
             </div>
 
             <div class="button-row">
-                <button type="button" class="btn btn-secondary" onclick="removeToken()">Remove my saved token</button>
+                <button type="button" class="btn btn-secondary" id="removeTokenButton" onclick="removeToken()">Remove my saved token</button>
             </div>
 
-            <div id="settingsResult"></div>
+            <div id="settingsResult" role="status" aria-live="polite"></div>
         </form>
     </div>
 
     <script>
         function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
+        var REPO_RE = /^((https?:\/\/)?(www\.)?github\.com\/|git@github\.com:)?[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+(\.git)?(\/.*)?$/i;
+        var removeArmed = false;
+        var removeTimer = null;
+
         // Load current settings when dialog opens
-        document.addEventListener('DOMContentLoaded', function() {
-            loadCurrentSettings();
-        });
+        loadCurrentSettings();
 
         function loadCurrentSettings() {
             google.script.run
                 .withSuccessHandler(function(settings) {
+                    settings = settings || {};
                     document.getElementById('repoUrl').value = settings.repoUrl || '';
                     document.getElementById('userName').value = settings.userName || '';
                     document.getElementById('userEmail').value = settings.userEmail || '';
                     document.getElementById('pathPrefix').value = settings.pathPrefix || '';
+                    document.getElementById('githubToken').value = '';
 
-                    // Update token status
-                    const tokenStatus = document.getElementById('tokenStatus');
+                    // Update token status (only the last four characters are ever sent here)
+                    var tokenStatus = document.getElementById('tokenStatus');
                     if (settings.hasGithubToken) {
-                        tokenStatus.textContent = 'Configured';
+                        tokenStatus.textContent = 'Configured (' + settings.tokenHint + ')';
                         tokenStatus.className = 'token-status token-configured';
                         document.getElementById('githubToken').placeholder = 'Token is set (enter new token to change)';
                     } else {
                         tokenStatus.textContent = 'Not configured';
                         tokenStatus.className = 'token-status token-not-configured';
+                        document.getElementById('githubToken').placeholder = 'Enter your GitHub token';
                     }
+                    document.getElementById('removeTokenButton').disabled = !settings.hasGithubToken;
+
+                    var chosen = settings.pushSheets || [];
+                    var copies = settings.copySheets || [];
+                    document.querySelector('input[name="sheetMode"][value="' + (chosen.length ? 'some' : 'all') + '"]').checked = true;
+                    document.getElementById('sheetList').innerHTML = (settings.allSheets || []).map(function(name) {
+                        var checked = chosen.length ? chosen.indexOf(name) !== -1 : copies.indexOf(name) === -1;
+                        return '<label class="choice"><input type="checkbox" value="' + escapeHtml(name) + '"' + (checked ? ' checked' : '') + '> ' + escapeHtml(name) + '</label>';
+                    }).join('');
+                    toggleSheetList();
+                    if (settings.error) showError('Could not load all settings: ' + settings.error);
                 })
                 .withFailureHandler(function(error) {
-                    console.error('Failed to load settings:', error);
+                    showError('Could not load settings: ' + errorText(error));
                 })
                 .getSettings();
         }
 
-        function saveSettings() {
-            const settings = {
+        function toggleSheetList() {
+            var some = document.querySelector('input[name="sheetMode"]:checked').value === 'some';
+            document.getElementById('sheetList').style.display = some ? 'block' : 'none';
+        }
+
+        function collectSettings() {
+            var some = document.querySelector('input[name="sheetMode"]:checked').value === 'some';
+            return {
                 repoUrl: document.getElementById('repoUrl').value.trim(),
                 githubToken: document.getElementById('githubToken').value.trim(),
                 userName: document.getElementById('userName').value.trim(),
                 userEmail: document.getElementById('userEmail').value.trim(),
-                pathPrefix: document.getElementById('pathPrefix').value.trim()
+                pathPrefix: document.getElementById('pathPrefix').value.trim(),
+                pushSheets: some ? Array.prototype.map.call(document.querySelectorAll('#sheetList input:checked'), function(box) { return box.value; }) : [],
+                someSheets: some
             };
+        }
 
-            if (settings.repoUrl && !/^https?:\/\/(www\.)?github\.com\/[^\/]+\/[^\/]+\/?$/.test(settings.repoUrl.replace(/\.git$/, ''))) {
-                showError('Repository URL must look like https://github.com/owner/repository');
-                return;
+        function validate(settings) {
+            if (settings.repoUrl && !REPO_RE.test(settings.repoUrl)) {
+                return 'Repository URL must look like https://github.com/owner/repository (or owner/repository)';
             }
-
             if ((settings.userName && !settings.userEmail) || (!settings.userName && settings.userEmail)) {
-                showError('Set both the author name and email, or leave both empty');
+                return 'Set both the author name and email, or leave both empty';
+            }
+            if (settings.someSheets && !settings.pushSheets.length) {
+                return 'Choose at least one sheet to push, or select All sheets';
+            }
+            return '';
+        }
+
+        function saveSettings() {
+            var settings = collectSettings();
+            var problem = validate(settings);
+            if (problem) {
+                showError(problem);
                 return;
             }
+            delete settings.someSheets;
 
-            document.getElementById('settingsResult').innerHTML = '<div style="text-align: center; color: #666;">Saving settings...</div>';
+            var button = document.getElementById('saveButton');
+            button.disabled = true;
+            showInfo('Saving settings...');
 
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
+                    button.disabled = false;
+                    if (result && result.success) {
                         showSuccess(result.message);
                         document.getElementById('githubToken').value = '';
                         loadCurrentSettings();
                     } else {
-                        showError(result.error || 'Failed to save settings');
+                        showError((result && result.error) || 'Failed to save settings');
                     }
                 })
                 .withFailureHandler(function(error) {
-                    showError('Error saving settings: ' + error.toString());
+                    button.disabled = false;
+                    showError('Error saving settings: ' + errorText(error));
                 })
                 .saveSettings(settings);
         }
 
+        // Tests what is in the form (the typed token, or your saved one); nothing is saved.
         function testConnection() {
-            document.getElementById('settingsResult').innerHTML = '<div style="text-align: center; color: #666;">Contacting GitHub...</div>';
-
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess(result.message);
-                    } else {
-                        showError(result.error);
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    showError('Error contacting GitHub: ' + error.toString());
-                })
-                .testGithubConnection();
-        }
-
-        function removeToken() {
-            if (!confirm('Remove the GitHub token saved for your account? Push and Pull will stop working until you enter a new one.')) {
+            var settings = collectSettings();
+            if (settings.repoUrl && !REPO_RE.test(settings.repoUrl)) {
+                showError('Repository URL must look like https://github.com/owner/repository (or owner/repository)');
                 return;
             }
+            var button = document.getElementById('testButton');
+            button.disabled = true;
+            showInfo('Contacting GitHub...');
 
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess('Token removed.');
-                        loadCurrentSettings();
+                    button.disabled = false;
+                    if (result && result.success) {
+                        showSuccess(result.message);
                     } else {
-                        showError(result.error || 'Failed to remove token');
+                        showError((result && result.error) || 'The connection test failed.');
                     }
                 })
                 .withFailureHandler(function(error) {
-                    showError('Error removing token: ' + error.toString());
+                    button.disabled = false;
+                    showError('Error contacting GitHub: ' + errorText(error));
+                })
+                .testGithubConnection({ repoUrl: settings.repoUrl, githubToken: settings.githubToken });
+        }
+
+        // Removing the token needs a second click within a few seconds.
+        function removeToken() {
+            var button = document.getElementById('removeTokenButton');
+            if (!removeArmed) {
+                removeArmed = true;
+                button.textContent = 'Click again to remove your token';
+                button.className = 'btn btn-danger';
+                removeTimer = setTimeout(disarmRemove, 5000);
+                return;
+            }
+            disarmRemove();
+            button.disabled = true;
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result && result.success) {
+                        showSuccess('Your saved token was removed. Push and Pull stop working for you until you enter a new one.');
+                        loadCurrentSettings();
+                    } else {
+                        button.disabled = false;
+                        showError((result && result.error) || 'Failed to remove token');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    button.disabled = false;
+                    showError('Error removing token: ' + errorText(error));
                 })
                 .saveSettings({ clearToken: true });
+        }
+
+        function disarmRemove() {
+            removeArmed = false;
+            if (removeTimer) clearTimeout(removeTimer);
+            removeTimer = null;
+            var button = document.getElementById('removeTokenButton');
+            button.textContent = 'Remove my saved token';
+            button.className = 'btn btn-secondary';
         }
 
         function closeSettings() {
@@ -338,13 +445,19 @@
         }
 
         function showSuccess(message) {
-            const resultDiv = document.getElementById('settingsResult');
-            resultDiv.innerHTML = `<div class="success">${escapeHtml(message)}</div>`;
+            document.getElementById('settingsResult').innerHTML = '<div class="success">' + escapeHtml(message) + '</div>';
         }
 
         function showError(message) {
-            const resultDiv = document.getElementById('settingsResult');
-            resultDiv.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+            document.getElementById('settingsResult').innerHTML = '<div class="error" role="alert">' + escapeHtml(message) + '</div>';
+        }
+
+        function showInfo(message) {
+            document.getElementById('settingsResult').innerHTML = '<div style="text-align: center; color: #666;">' + escapeHtml(message) + '</div>';
+        }
+
+        function errorText(error) {
+            return error && error.message ? error.message : String(error);
         }
 
         // Handle Enter key in form

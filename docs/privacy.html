@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · GitSheet</title>
+<meta name="description" content="Privacy policy for the GitSheet Google Sheets add-on.">
+<link rel="icon" href="assets/icon-128.png">
+<style>:root{--accent:hsl(178 65% 42%);--bg:#ffffff;--fg:#1d2330;--muted:#5b6475;--card:#f5f7fa;--line:#e3e7ee;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#11141a;--fg:#e8ebf1;--muted:#a3abba;--card:#1a1f28;--line:#2a313d;--code:#232a35}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+a{color:var(--accent)}@media (prefers-color-scheme:dark){a{color:color-mix(in srgb,var(--accent) 55%,#fff)}}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:1px solid var(--line)}header.top .wrap{display:flex;align-items:center;gap:12px;height:60px}
+header.top a.home{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;font-weight:600}
+header.top nav{margin-left:auto;display:flex;gap:18px;font-size:15px}header.top nav a{color:var(--muted);text-decoration:none}
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:48px 0 24px}
+@media(min-width:820px){.hero{grid-template-columns:1.05fr .95fr;align-items:center}}
+.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:12px 0}.hero p.lead{font-size:19px;color:var(--muted);margin:0 0 22px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn[aria-disabled=true]{opacity:.7;cursor:default}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}.shot img{display:block;width:100%;height:auto}
+section{padding:28px 0;border-top:1px solid var(--line)}section h2{font-size:24px;margin:0 0 14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+code{background:var(--code);padding:2px 6px;border-radius:6px;font-size:.85em;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:26px 0 40px}
+.legal h1{font-size:34px;margin:36px 0 6px}.legal h2{font-size:21px;margin-top:30px}.legal p.meta{color:var(--muted)}
+.cat{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));padding:8px 0 40px}
+.cat a.item{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);text-decoration:none}
+.cat a.item:hover{border-color:var(--accent)}.cat .item p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted)}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="home" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">GitSheet</a>
+<nav><a href="./#features">Features</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/Primus-Izzy/GitSheet">GitHub</a></nav>
+</div></header>
+<main class="wrap legal">
+<h1>Privacy Policy</h1>
+<p class="meta">GitSheet · Effective December 1, 2026</p>
+<p>GitSheet is a Google Sheets add-on. This policy explains what data it accesses, how that data is used, and what is stored. In short: <strong>GitSheet runs entirely inside your Google account. The developer does not operate any server for it and does not collect, receive, sell or share your data.</strong> The only exception is the external service(s) listed below, which are contacted only when you use the feature that needs them.</p>
+
+<h2>Data the add-on accesses</h2>
+<p>When you install GitSheet, Google asks you to grant these permissions. Each is used only for the purpose shown:</p>
+<table><thead><tr><th>Permission</th><th>How it is used</th></tr></thead><tbody>
+<tr><td>View and manage the spreadsheet you use the add-on in</td><td>Reads the sheets to save snapshots and push CSV files, writes restored and pulled data into sheets GitSheet created, and keeps the snapshots in hidden sheets. Only the spreadsheet in which you use GitSheet.</td></tr>
+<tr><td>Display and run third-party web content in prompts and sidebars inside Google applications</td><td>Shows the GitSheet menu, the sidebar, the Settings dialog, the Push and Pull confirmations and Help inside Google Sheets.</td></tr>
+<tr><td>Connect to an external service</td><td>Calls the GitHub REST API at api.github.com to push and pull CSV files, list branches and test the connection, for the repository you configured. The manifest allows no other host.</td></tr>
+</tbody></table>
+
+<h2>How data is used and stored</h2>
+<ul><li>GitSheet reads and writes only the spreadsheet in which you use it.</li><li>Snapshots (the values and formulas of every sheet, with your message and author) are stored in two hidden sheets of that spreadsheet; anyone who can edit it can read them.</li><li>When you push, the displayed values of the sheets you push are sent as CSV files to the GitHub repository you configured, through the GitHub REST API. Nothing is sent to any other service.</li><li>When you pull, CSV files are downloaded from that repository and written into sheets GitSheet created.</li><li>The branch list is read from that repository when the sidebar opens, and Test Connection reads the repository&#39;s details.</li><li>Your GitHub personal access token is stored only in your own Apps Script user properties. It is never written to the spreadsheet, sent to the browser, shown to other editors or logged.</li><li>The repository address, folder, branches, author name and email, the sheets to push, the times of the last snapshot, push and pull, the last commit pushed or pulled and the list of sheets GitSheet created are stored in the spreadsheet&#39;s document properties.</li><li>GitSheet has no server of its own and collects no analytics.</li></ul>
+<p>Settings and working data are stored in your own Google account: in the spreadsheet itself or in Apps Script properties attached to the spreadsheet or to your account. Uninstalling the add-on stops all access; deleting the spreadsheet removes the data stored in it.</p>
+
+<h2>Third parties</h2>
+<p>GitSheet sends data outside Google only in these cases:</p><ul><li><strong>api.github.com</strong>: GitHub REST API: pushes and pulls the CSV files, lists branches and tests the connection for the repository you configured, using your own personal access token.</li></ul><p>Those services have their own privacy policies.</p>
+<p>GitSheet contains no advertising, analytics or tracking code.</p>
+
+<h2>Google API Services User Data Policy</h2>
+<p>GitSheet's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Data obtained through Google APIs is used only to provide the add-on's user-facing features, is not used for advertising, is not sold, and is not read by humans except with your explicit permission, for security purposes, or to comply with the law.</p>
+
+<h2>Security</h2>
+<p>All data stays within Google's infrastructure and is protected by your Google account's security. The add-on requests only the narrowest permissions its features need. The full source code is public at <a href="https://github.com/Primus-Izzy/GitSheet">github.com/Primus-Izzy/GitSheet</a>, so anyone can verify this policy.</p>
+
+<h2>Children</h2>
+<p>GitSheet is not directed at children under 13 and does not knowingly collect personal information from them.</p>
+
+<h2>Changes</h2>
+<p>Changes to this policy are published on this page and in the project's GitHub repository, with a new effective date.</p>
+
+<h2>Contact</h2>
+<p>Questions about privacy: <a href="https://github.com/Primus-Izzy/GitSheet/issues">open an issue on GitHub</a>.</p>
+</main>
+<footer><div class="wrap">
+GitSheet is open source under the MIT License. Not affiliated with or endorsed by Google. Google Sheets and Google Workspace are trademarks of Google LLC.
+<br><a href="https://primus-izzy.github.io/">All add-ons</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="https://github.com/Primus-Izzy/GitSheet/issues">Support</a>
+</div></footer>
+</body>
+</html>

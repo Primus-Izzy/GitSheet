@@ -1,0 +1,119 @@
+{
+  "name": "GitSheet",
+  "tagline": "Snapshots of your spreadsheet that restore exactly, plus CSV sync with GitHub",
+  "shortDescription": "Save snapshots of every sheet's values and formulas and restore them exactly, and push your sheets to a GitHub repository as CSV files in one commit, or pull them back.",
+  "description": "GitSheet does two separate things for a Google Sheets spreadsheet. Snapshots store the values and formulas of every sheet inside the same spreadsheet and restore them exactly. GitHub sync pushes your sheets as CSV files to a repository you choose and pulls them back. GitSheet is not a Git client: it does not compare or merge versions.\n\nSnapshots need no setup. Save one from the sidebar with a message and an optional author, or with Quick Commit. The newest 20 are kept, and each one is checked before it is restored. Restore never overwrites your own sheets: GitSheet writes into sheets it created, and where one of your sheets has the same name the data goes into a separate \"(GitSheet)\" sheet next to it. A snapshot of the current state is saved first, so a restore can be undone.\n\nPush writes one CSV file per sheet, plus a manifest of the sheet names, to a folder of your repository in a single commit, and skips files that did not change. It asks before it starts, and if those files were changed on GitHub since this spreadsheet last pushed or pulled them, it names them and asks again. Pull loads the CSV files into GitSheet's sheets after saving a snapshot. Values that would run as formulas arrive as text, and text such as 00123 comes back unchanged. CSV holds displayed values only, so use snapshots for an exact copy and GitHub for a readable off-site copy.\n\nThe branch list shows your repository's branches; a branch you add is created on GitHub by your first push to it. Test Connection checks the repository and token you typed before you save them, and tells you when the token can only read. Expired tokens, missing repositories, rate limits and GitHub outages are explained in plain words.\n\nYour GitHub personal access token is stored only in your own Google account: other editors of the spreadsheet cannot read or use it, it is never written to the spreadsheet, and Settings shows only its last four characters. GitSheet connects only to api.github.com, and spreadsheet data leaves Google only when you push.",
+  "category": "Office applications",
+  "features": [
+    "Snapshots of the values and formulas of every sheet, stored in hidden sheets of the same spreadsheet",
+    "Quick Commit from the menu or the sidebar, with the date in your spreadsheet's time zone",
+    "Restore any of the newest 20 snapshots exactly, after an automatic backup snapshot",
+    "Never overwrites your own sheets: restored and pulled data goes into sheets GitSheet created",
+    "Every snapshot checked with a digest before it is restored",
+    "Shows whether the workbook still matches the latest snapshot",
+    "Push your sheets to a GitHub repository as CSV files, in one commit, skipping unchanged files",
+    "Asks before every push and pull, and again before replacing files changed on GitHub",
+    "Pull CSV files back into the spreadsheet; formula-like values arrive as text",
+    "Choose the repository folder, the sheets to push and the commit author",
+    "Branches: list the repository's branches, add new ones, switch between them",
+    "Test Connection before saving, with a warning for read-only tokens",
+    "Personal access token stored privately for each user, shown only as its last four characters"
+  ],
+  "howToUse": [
+    "Open a spreadsheet and choose Extensions > GitSheet > Open GitSheet.",
+    "Under Take a Snapshot, type a message and click Save Snapshot, or click Quick Commit.",
+    "To go back, click Restore on a snapshot in Snapshot History and confirm. Your own sheets are not changed; the snapshot goes into sheets GitSheet manages.",
+    "To use GitHub, create a repository and a fine-grained personal access token with Contents: Read and write access to that repository only.",
+    "Choose Extensions > GitSheet > Settings, enter the repository and the token, optionally a folder and the sheets to push, click Test Connection and then Save Settings.",
+    "Click Push in the sidebar and confirm to write your sheets to GitHub as CSV files, or Pull to load them back.",
+    "Use New in Branch Management to add a branch, and the branch list to switch the branch that Push and Pull use."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads the sheets to save snapshots and push CSV files, writes restored and pulled data into sheets GitSheet created, and keeps the snapshots in hidden sheets. Only the spreadsheet in which you use GitSheet."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the GitSheet menu, the sidebar, the Settings dialog, the Push and Pull confirmations and Help inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.external_request",
+      "why": "Calls the GitHub REST API at api.github.com to push and pull CSV files, list branches and test the connection, for the repository you configured. The manifest allows no other host."
+    }
+  ],
+  "dataUse": [
+    "GitSheet reads and writes only the spreadsheet in which you use it.",
+    "Snapshots (the values and formulas of every sheet, with your message and author) are stored in two hidden sheets of that spreadsheet; anyone who can edit it can read them.",
+    "When you push, the displayed values of the sheets you push are sent as CSV files to the GitHub repository you configured, through the GitHub REST API. Nothing is sent to any other service.",
+    "When you pull, CSV files are downloaded from that repository and written into sheets GitSheet created.",
+    "The branch list is read from that repository when the sidebar opens, and Test Connection reads the repository's details.",
+    "Your GitHub personal access token is stored only in your own Apps Script user properties. It is never written to the spreadsheet, sent to the browser, shown to other editors or logged.",
+    "The repository address, folder, branches, author name and email, the sheets to push, the times of the last snapshot, push and pull, the last commit pushed or pulled and the list of sheets GitSheet created are stored in the spreadsheet's document properties.",
+    "GitSheet has no server of its own and collects no analytics."
+  ],
+  "externalServices": [
+    {
+      "host": "api.github.com",
+      "why": "GitHub REST API: pushes and pulls the CSV files, lists branches and tests the connection for the repository you configured, using your own personal access token."
+    }
+  ],
+  "keywords": [
+    "github",
+    "git",
+    "version history",
+    "snapshots",
+    "restore",
+    "backup",
+    "csv",
+    "export to github",
+    "branches",
+    "data versioning",
+    "google sheets"
+  ],
+  "screenshot": {
+    "open": "openSidebar",
+    "sheet": "Budget (example)",
+    "setup": [
+      {
+        "eval": "(function () { var ss = SpreadsheetApp.getActive(); ss.rename('Household budget (example data)'); var sheet = ss.getSheets()[0]; sheet.clear(); sheet.setName('Budget (example)'); sheet.getRange(1, 1, 7, 3).setValues([['Item (example)', 'Category', 'January'], ['Rent', 'Housing', 1200], ['Groceries', 'Food', 350.5], ['Electricity', 'Utilities', 84.3], ['Internet', 'Utilities', 45], ['Train pass', 'Transport', 96], ['Total', '', 1775.8]]); sheet.getRange(1, 1, 1, 3).setFontWeight('bold'); })()"
+      },
+      {
+        "fn": "commitChanges",
+        "args": [
+          "Example: January budget",
+          "Example User"
+        ]
+      },
+      {
+        "eval": "(function () { var sheet = SpreadsheetApp.getActive().getSheetByName('Budget (example)'); sheet.getRange(1, 4, 7, 1).setValues([['February'], [1200], [362.2], [79.9], [45], [96], [1783.1]]); sheet.getRange(1, 4).setFontWeight('bold'); })()"
+      },
+      {
+        "fn": "commitChanges",
+        "args": [
+          "Example: February figures added",
+          "Example User"
+        ]
+      },
+      {
+        "fn": "saveSettings",
+        "args": [
+          {
+            "repoUrl": "https://github.com/example-org/example-budget",
+            "githubToken": "ghp_TEST00000000000000000000000000000000",
+            "pathPrefix": "budget",
+            "userName": "Example User",
+            "userEmail": "user@example.com"
+          }
+        ]
+      },
+      {
+        "fn": "createBranch",
+        "args": [
+          "example-forecast"
+        ]
+      }
+    ],
+    "scrollTo": ".section:has(#historyContainer)"
+  }
+}

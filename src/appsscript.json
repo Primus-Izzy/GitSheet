@@ -1,5 +1,5 @@
 {
-  "timeZone": "Africa/Lagos",
+  "timeZone": "Etc/UTC",
   "dependencies": {},
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",

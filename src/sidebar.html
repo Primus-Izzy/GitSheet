@@ -30,6 +30,7 @@
             margin-bottom: 16px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
             border-left: 4px solid #28a745;
+            word-break: break-word;
         }
 
         .status-unconfigured {
@@ -135,12 +136,26 @@
             flex: 1;
         }
 
+        .btn-link {
+            background: none;
+            border: none;
+            color: #0366d6;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+        }
+
+        .btn-link:hover {
+            text-decoration: underline;
+        }
+
         .commit-item {
             padding: 12px;
             border: 1px solid #e1e4e8;
             border-radius: 6px;
             margin-bottom: 8px;
             background: #f6f8fa;
+            word-break: break-word;
         }
 
         .commit-message {
@@ -159,6 +174,9 @@
             font-family: monospace;
             font-size: 11px;
             color: #0366d6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
 
         .history-container {
@@ -195,20 +213,31 @@
             color: #666;
         }
 
-        .success {
-            color: #28a745;
+        .result {
             font-size: 13px;
             margin-top: 8px;
+            padding: 6px 8px;
+            border-radius: 4px;
+            word-break: break-word;
+        }
+
+        .success {
+            color: #1e7e34;
+            background: #e6f4ea;
         }
 
         .error {
-            color: #dc3545;
-            font-size: 13px;
-            margin-top: 8px;
+            color: #b21f2d;
+            background: #fdecea;
+        }
+
+        .info {
+            color: #586069;
+            background: #f1f3f4;
         }
 
         .changes-indicator {
-            color: #f39c12;
+            color: #b26a00;
             font-size: 12px;
         }
 
@@ -226,6 +255,7 @@
 
         .branch-select select {
             flex: 1;
+            min-width: 0;
         }
 
         .quick-actions {
@@ -246,10 +276,29 @@
             margin-bottom: 12px;
         }
 
+        .confirm {
+            background: #fff4f4;
+            border: 1px solid #f5c2c7;
+            border-radius: 4px;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #24292e;
+            line-height: 1.4;
+            margin: 8px 0;
+            word-break: break-word;
+        }
+
         .muted {
             font-size: 12px;
             color: #586069;
             line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #586069;
         }
     </style>
 </head>
@@ -270,7 +319,7 @@
 
     <!-- Quick Actions -->
     <div class="quick-actions">
-        <button class="btn btn-small" onclick="quickCommit()">Quick Commit</button>
+        <button class="btn btn-small" data-action onclick="quickCommit()">Quick Commit</button>
         <button class="btn btn-small btn-secondary" onclick="refreshStatus()">Refresh</button>
     </div>
 
@@ -291,14 +340,15 @@
         <div id="createBranchForm" style="display: none;">
             <div class="form-group">
                 <label for="newBranchName">New Branch Name:</label>
-                <input type="text" id="newBranchName" placeholder="feature/new-analysis">
+                <input type="text" id="newBranchName" maxlength="100" placeholder="feature/new-analysis">
             </div>
             <div class="btn-row">
                 <button class="btn btn-small" onclick="createBranch()">Create</button>
                 <button class="btn btn-small btn-secondary" onclick="hideCreateBranch()">Cancel</button>
             </div>
-            <div id="branchResult"></div>
         </div>
+        <div id="branchNote" class="muted"></div>
+        <div id="branchResult"></div>
     </div>
 
     <!-- Commit Section -->
@@ -315,15 +365,15 @@
 
         <div class="form-group">
             <label for="commitMessage">Commit Message:</label>
-            <textarea id="commitMessage" placeholder="Describe your changes..."></textarea>
+            <textarea id="commitMessage" maxlength="1000" placeholder="Describe your changes..."></textarea>
         </div>
 
         <div class="form-group">
             <label for="commitAuthor">Author (optional):</label>
-            <input type="text" id="commitAuthor" placeholder="Your name">
+            <input type="text" id="commitAuthor" maxlength="100" placeholder="Your name">
         </div>
 
-        <button class="btn" onclick="commitChanges()">Save Snapshot</button>
+        <button class="btn" data-action onclick="commitChanges()">Save Snapshot</button>
         <div id="commitResult"></div>
     </div>
 
@@ -334,6 +384,15 @@
             Snapshot History
             <button class="btn btn-small" onclick="loadHistory()" style="margin-left: auto;">Refresh</button>
         </div>
+
+        <div id="historyConfirm" class="confirm" style="display: none;">
+            <div id="historyConfirmText"></div>
+            <div class="btn-row">
+                <button id="historyConfirmYes" class="btn btn-small btn-danger" data-action onclick="confirmYes('history')">Restore</button>
+                <button class="btn btn-small btn-secondary" onclick="hideConfirm('history')">Cancel</button>
+            </div>
+        </div>
+        <div id="historyResult"></div>
 
         <div class="history-container" id="historyContainer">
             <div class="loading">Loading snapshot history...</div>
@@ -357,134 +416,171 @@
 
         <div id="syncControls" style="display: none;">
             <div class="notice">
-                Push writes one CSV file per sheet to the repository. CSV stores displayed
+                Push writes one CSV file per sheet to the repository, in one commit. CSV stores displayed
                 text only — formulas, formatting and cell types are not preserved on GitHub.
-                Pull overwrites sheet contents with those CSV files.
+                Pull loads those CSV files into sheets GitSheet manages; your own sheets are never overwritten.
             </div>
+
+            <div id="syncTarget" class="muted" style="margin-bottom: 10px;"></div>
 
             <div class="form-group">
                 <label for="pushMessage">GitHub commit message (optional):</label>
-                <input type="text" id="pushMessage" placeholder="Update from Google Sheets">
+                <input type="text" id="pushMessage" maxlength="1000" placeholder="Update from Google Sheets">
             </div>
 
             <div class="btn-row">
-                <button class="btn btn-secondary" onclick="pushChanges()">Push</button>
-                <button class="btn btn-danger" onclick="pullChanges()">Pull</button>
+                <button class="btn btn-secondary" data-action onclick="pushChanges()">Push</button>
+                <button class="btn btn-danger" data-action onclick="pullChanges()">Pull</button>
             </div>
+
+            <div id="syncConfirm" class="confirm" style="display: none;">
+                <div id="syncConfirmText"></div>
+                <div class="btn-row">
+                    <button id="syncConfirmYes" class="btn btn-small btn-danger" data-action onclick="confirmYes('sync')">Confirm</button>
+                    <button class="btn btn-small btn-secondary" onclick="hideConfirm('sync')">Cancel</button>
+                </div>
+            </div>
+
             <button class="btn btn-secondary btn-small" onclick="testConnection()" style="width: 100%; margin-top: 8px;">Test Connection</button>
         </div>
 
         <div id="syncResult"></div>
     </div>
 
+    <div class="footer">
+        <button class="btn-link" onclick="openSettings()">Settings</button> &middot;
+        <button class="btn-link" onclick="openHelp()">Help</button>
+    </div>
+    <div id="footerResult"></div>
+
     <script>
         function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
-        let currentStatus = null;
+        var currentStatus = null;
+        var currentCommits = [];
+        var pendingConfirm = {};
+        var busy = false;
 
         // Initialize the sidebar
-        document.addEventListener('DOMContentLoaded', function() {
-            loadStatus();
-            loadBranches();
-            loadHistory();
+        document.getElementById('historyContainer').addEventListener('click', function(event) {
+            var button = event.target.closest('button[data-commit-index]');
+            if (!button) return;
+            var commit = currentCommits[parseInt(button.getAttribute('data-commit-index'), 10)];
+            if (commit) restoreCommit(commit);
         });
+        refreshStatus();
 
         // Load repository status
         function loadStatus() {
             google.script.run
                 .withSuccessHandler(displayStatus)
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) { showError('syncResult', error); })
                 .getRepoStatus();
         }
 
         function displayStatus(status) {
-            currentStatus = status;
-            const statusCard = document.getElementById('statusCard');
-            const statusContent = document.getElementById('statusContent');
+            currentStatus = status || {};
+            var statusCard = document.getElementById('statusCard');
+            var statusContent = document.getElementById('statusContent');
+            statusContent.className = '';
 
-            if (status.error) {
+            if (currentStatus.error) {
                 statusCard.className = 'status-card status-unconfigured';
                 statusContent.innerHTML =
                     '<div class="status-text status-unconfigured">Status unavailable</div>' +
-                    '<div class="muted">' + escapeHtml(status.error) + '</div>';
+                    '<div class="muted">' + escapeHtml(currentStatus.error) + '</div>';
                 toggleSyncControls(false);
                 return;
             }
 
-            let changeLine;
-            if (status.hasUncommittedChanges === true) {
+            var changeLine;
+            if (currentStatus.hasUncommittedChanges === true) {
                 changeLine = '<span class="changes-indicator">⚠️ Changes since the last snapshot</span>';
-            } else if (status.hasUncommittedChanges === false) {
+            } else if (currentStatus.hasUncommittedChanges === false) {
                 changeLine = '<span class="no-changes-indicator">✅ Matches the latest snapshot</span>';
             } else {
                 changeLine = '<span class="changes-indicator">❔ Snapshot comparison unavailable</span>';
             }
 
-            const remoteLine = status.remoteConfigured
-                ? '<span class="status-configured">✅ GitHub: ' + escapeHtml(status.repoUrl) + '</span>'
+            var remoteLine = currentStatus.remoteConfigured
+                ? '<span class="status-configured">✅ GitHub: ' + escapeHtml(currentStatus.repo || currentStatus.repoUrl) + '</span>'
                 : '<span class="status-unconfigured">⛔ GitHub not configured' +
-                  (status.repoUrl && !status.hasToken ? ' (repository set, token missing)' : '') + '</span>';
+                  (currentStatus.repoUrl && !currentStatus.hasToken ? ' (repository set, token missing)' : '') + '</span>';
 
-            statusCard.className = status.remoteConfigured ? 'status-card' : 'status-card status-unconfigured';
+            statusCard.className = currentStatus.remoteConfigured ? 'status-card' : 'status-card status-unconfigured';
             statusContent.innerHTML =
                 '<div class="status-text">' + remoteLine + '</div>' +
                 '<div class="muted">' +
-                    '<strong>Branch:</strong> ' + escapeHtml(status.currentBranch) + '<br>' +
-                    '<strong>Last snapshot:</strong> ' + escapeHtml(status.lastCommit) + '<br>' +
-                    '<strong>Author name:</strong> ' + escapeHtml(status.userName) +
-                    (status.lastPush ? '<br><strong>Last push:</strong> ' + escapeHtml(formatDate(status.lastPush)) : '') +
-                    (status.lastPull ? '<br><strong>Last pull:</strong> ' + escapeHtml(formatDate(status.lastPull)) : '') +
+                    '<strong>Branch:</strong> ' + escapeHtml(currentStatus.currentBranch) + '<br>' +
+                    '<strong>Last snapshot:</strong> ' + escapeHtml(currentStatus.lastCommit) + '<br>' +
+                    '<strong>Author name:</strong> ' + escapeHtml(currentStatus.userName) +
+                    (currentStatus.lastPushLabel ? '<br><strong>Last push:</strong> ' + escapeHtml(currentStatus.lastPushLabel) : '') +
+                    (currentStatus.lastPullLabel ? '<br><strong>Last pull:</strong> ' + escapeHtml(currentStatus.lastPullLabel) : '') +
                 '</div>' +
                 '<div style="margin-top: 8px;">' + changeLine + '</div>' +
-                (status.changeCheckNote ? '<div class="muted">' + escapeHtml(status.changeCheckNote) + '</div>' : '');
+                (currentStatus.changeCheckNote ? '<div class="muted">' + escapeHtml(currentStatus.changeCheckNote) + '</div>' : '');
 
-            toggleSyncControls(!!status.remoteConfigured);
+            document.getElementById('syncTarget').textContent = currentStatus.remoteConfigured
+                ? 'Repository ' + currentStatus.repo + ' · branch ' + currentStatus.currentBranch + ' · ' + folderText() + ' · ' + sheetsText()
+                : '';
+            toggleSyncControls(!!currentStatus.remoteConfigured);
         }
 
         function toggleSyncControls(configured) {
             document.getElementById('syncControls').style.display = configured ? 'block' : 'none';
             document.getElementById('syncUnconfigured').style.display = configured ? 'none' : 'block';
+            if (!configured) hideConfirm('sync');
         }
 
-        function formatDate(iso) {
-            const d = new Date(iso);
-            return isNaN(d.getTime()) ? iso : d.toLocaleString();
+        function folderText() {
+            return currentStatus && currentStatus.folder ? 'folder ' + currentStatus.folder : 'repository root';
+        }
+
+        function sheetsText() {
+            var sheets = (currentStatus && currentStatus.pushSheets) || [];
+            if (sheets.length) return 'sheets: ' + sheets.join(', ');
+            var copies = (currentStatus && currentStatus.copySheets) || [];
+            return copies.length ? 'all sheets except the "(GitSheet)" copies' : 'all sheets';
+        }
+
+        function targetText() {
+            return currentStatus.repo + ', branch "' + currentStatus.currentBranch + '", ' + folderText();
         }
 
         // Load branches
         function loadBranches() {
             google.script.run
-                .withSuccessHandler(function(branches) {
-                    const select = document.getElementById('branchSelect');
+                .withSuccessHandler(function(result) {
+                    result = result || {};
+                    var select = document.getElementById('branchSelect');
                     select.innerHTML = '';
-
-                    branches.forEach(branch => {
-                        const option = new Option(branch, branch);
-                        if (currentStatus && branch === currentStatus.currentBranch) {
-                            option.selected = true;
-                        }
+                    (result.branches || []).forEach(function(branch) {
+                        var option = new Option(branch, branch);
+                        if (branch === result.current) option.selected = true;
                         select.add(option);
                     });
+                    document.getElementById('branchNote').textContent = result.note || '';
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) { showError('branchResult', error); })
                 .getBranches();
         }
 
         // Switch branch
         function switchBranch() {
-            const branchName = document.getElementById('branchSelect').value;
+            var branchName = document.getElementById('branchSelect').value;
             if (!branchName) return;
 
             google.script.run
                 .withSuccessHandler(function(result) {
                     if (result.success) {
-                        showSuccess('branchResult', result.message);
-                        loadStatus();
+                        showResult('branchResult', result.message, 'success');
                     } else {
-                        showError(result.error);
+                        showError('branchResult', result.error);
                     }
+                    loadStatus();
+                    loadBranches();
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) { showError('branchResult', error); })
                 .switchBranch(branchName);
         }
 
@@ -497,76 +593,73 @@
         function hideCreateBranch() {
             document.getElementById('createBranchForm').style.display = 'none';
             document.getElementById('newBranchName').value = '';
-            document.getElementById('branchResult').innerHTML = '';
         }
 
         // Create new branch
         function createBranch() {
-            const branchName = document.getElementById('newBranchName').value.trim();
+            var branchName = document.getElementById('newBranchName').value.trim();
             if (!branchName) {
-                showError('Branch name is required');
+                showError('branchResult', 'Branch name is required');
                 return;
             }
 
             google.script.run
                 .withSuccessHandler(function(result) {
                     if (result.success) {
-                        showSuccess('branchResult', result.message);
+                        showResult('branchResult', result.message, 'success');
                         loadBranches();
                         hideCreateBranch();
                     } else {
-                        showError(result.error);
+                        showError('branchResult', result.error);
                     }
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) { showError('branchResult', error); })
                 .createBranch(branchName);
         }
 
-        // Quick commit
+        // Quick commit (the message is written on the server, in the spreadsheet's time zone)
         function quickCommit() {
-            document.getElementById('commitResult').innerHTML = '<div class="loading">Saving snapshot...</div>';
-
+            startAction('commitResult', 'Saving snapshot...');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('commitResult').innerHTML = '';
+                    finishAction();
                     if (result && result.success) {
-                        showSuccess('commitResult', result.message);
+                        showResult('commitResult', result.message, 'success');
                         loadStatus();
                         loadHistory();
                     } else {
-                        showError(result && result.error ? result.error : 'Snapshot failed');
+                        showError('commitResult', result && result.error ? result.error : 'Snapshot failed');
                     }
                 })
-                .withFailureHandler(showError)
-                .commitChanges('Auto-commit: ' + new Date().toLocaleString());
+                .withFailureHandler(actionFailed('commitResult'))
+                .quickSnapshot();
         }
 
         // Commit changes
         function commitChanges() {
-            const message = document.getElementById('commitMessage').value.trim();
-            const author = document.getElementById('commitAuthor').value.trim();
+            var message = document.getElementById('commitMessage').value.trim();
+            var author = document.getElementById('commitAuthor').value.trim();
 
             if (!message) {
-                showError('Commit message is required');
+                showError('commitResult', 'Commit message is required');
                 return;
             }
 
-            document.getElementById('commitResult').innerHTML = '<div class="loading">Saving snapshot...</div>';
-
+            startAction('commitResult', 'Saving snapshot...');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('commitResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('commitResult', result.message);
+                    finishAction();
+                    if (result && result.success) {
+                        showResult('commitResult', result.message, 'success');
                         document.getElementById('commitMessage').value = '';
                         document.getElementById('commitAuthor').value = '';
                         loadStatus();
                         loadHistory();
                     } else {
-                        showError(result.error);
+                        showError('commitResult', result && result.error ? result.error : 'Snapshot failed');
                     }
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(actionFailed('commitResult'))
                 .commitChanges(message, author);
         }
 
@@ -576,149 +669,142 @@
 
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        displayHistory(result.commits);
+                    if (result && result.success) {
+                        displayHistory(result.commits || []);
                     } else {
                         document.getElementById('historyContainer').innerHTML =
-                            `<div class="error">Failed to load history: ${escapeHtml(result.error)}</div>`;
+                            '<div class="result error">Failed to load history: ' + escapeHtml(result && result.error) + '</div>';
                     }
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) {
+                    document.getElementById('historyContainer').innerHTML =
+                        '<div class="result error">Failed to load history: ' + escapeHtml(errorText(error)) + '</div>';
+                })
                 .getCommitHistory();
         }
 
         function displayHistory(commits) {
-            const container = document.getElementById('historyContainer');
+            var container = document.getElementById('historyContainer');
+            currentCommits = commits;
 
             if (commits.length === 0) {
                 container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No snapshots yet</div>';
                 return;
             }
 
-            let html = '';
-            commits.forEach((commit, index) => {
-                const date = new Date(commit.timestamp).toLocaleString();
-                html += `
-                    <div class="commit-item">
-                        <div class="commit-message">${escapeHtml(commit.message)}</div>
-                        <div class="commit-meta">
-                            ${escapeHtml(commit.author)} on ${escapeHtml(date)}
-                            <span class="branch-indicator">${escapeHtml(commit.branch)}</span>
-                        </div>
-                        <div class="commit-meta">${escapeHtml(commit.sheets)} sheet(s), ${escapeHtml(commit.chars)} characters</div>
-                        <div class="commit-id">
-                            ${escapeHtml(commit.id.substring(0, 8))}
-                            <button class="btn btn-small btn-danger restore-commit-btn" data-commit-index="${index}"
-                                    style="float: right; margin-top: -4px;">Restore</button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = html;
-
-            container.querySelectorAll('.restore-commit-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const commit = commits[parseInt(this.getAttribute('data-commit-index'), 10)];
-                    if (commit) {
-                        restoreCommit(commit.id, commit.message);
-                    }
-                });
-            });
+            container.innerHTML = commits.map(function(commit, index) {
+                return '<div class="commit-item">' +
+                    '<div class="commit-message">' + escapeHtml(commit.message) + '</div>' +
+                    '<div class="commit-meta">' + escapeHtml(commit.author) + ' on ' + escapeHtml(commit.dateLabel) +
+                        ' <span class="branch-indicator">' + escapeHtml(commit.branch) + '</span></div>' +
+                    '<div class="commit-meta">' + escapeHtml(commit.sheets) + ' sheet(s), ' + escapeHtml(commit.chars) + ' characters</div>' +
+                    '<div class="commit-id"><span>' + escapeHtml(String(commit.id).substring(0, 8)) + '</span>' +
+                        '<button class="btn btn-small btn-danger" data-action data-commit-index="' + index + '">Restore</button></div>' +
+                    '</div>';
+            }).join('');
+            setBusy(busy);
         }
 
-        // Restore a snapshot
-        function restoreCommit(commitId, commitMessage) {
-            if (!confirm('Restore "' + commitMessage + '"?\n\nThis overwrites the current contents of every sheet stored in that snapshot. ' +
-                         'A snapshot of the current state is saved first so you can undo it.')) {
-                return;
-            }
+        // Restore a snapshot (asks first, in the sidebar)
+        function restoreCommit(commit) {
+            askConfirm('history',
+                'Restore "' + commit.message + '" (' + commit.dateLabel + ')? Each sheet in that snapshot is written into a sheet ' +
+                'GitSheet manages: your own sheets are never overwritten, and where one has the same name the snapshot goes into ' +
+                'a separate "<name> (GitSheet)" sheet. A snapshot of the current state is saved first.',
+                'Restore', function() { runRestore(commit); });
+        }
 
-            document.getElementById('historyContainer').innerHTML = '<div class="loading">Restoring snapshot...</div>';
-
+        function runRestore(commit) {
+            startAction('historyResult', 'Restoring snapshot...');
             google.script.run
                 .withSuccessHandler(function(result) {
+                    finishAction();
+                    if (result && result.success) {
+                        showResult('historyResult', result.message, 'success');
+                    } else {
+                        showError('historyResult', result && result.error ? result.error : 'Restore failed');
+                    }
                     loadStatus();
                     loadHistory();
-                    if (result.success) {
-                        showSuccess('commitResult', result.message);
-                    } else {
-                        showError(result.error);
-                    }
                 })
-                .withFailureHandler(function(error) {
-                    loadHistory();
-                    showError(error);
-                })
-                .restoreCommit(commitId);
+                .withFailureHandler(actionFailed('historyResult'))
+                .restoreCommit(commit.id);
         }
 
-        // Push changes
+        // Push changes (asks first, naming the repository, branch, folder and sheets)
         function pushChanges() {
-            const messageInput = document.getElementById('pushMessage');
-            document.getElementById('syncResult').innerHTML = '<div class="loading">Pushing to GitHub...</div>';
-
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('syncResult', result.message);
-                        loadStatus();
-                    } else {
-                        showError(result.error);
-                    }
-                })
-                .withFailureHandler(function(error) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    showError(error);
-                })
-                .pushToRemote(messageInput ? messageInput.value.trim() : '');
-        }
-
-        // Pull changes
-        function pullChanges() {
-            if (!confirm('Pull from GitHub?\n\nThis replaces the contents of the matching sheets with the CSV files in the repository. ' +
-                         'Formulas and formatting in those sheets will be lost. A snapshot is saved first.')) {
+            if (!currentStatus || !currentStatus.remoteConfigured) {
+                showError('syncResult', 'Set up GitHub in Settings first.');
                 return;
             }
+            askConfirm('sync',
+                'Push ' + sheetsText() + ' as CSV files to ' + targetText() + '? The CSV files there are replaced with ' +
+                'this spreadsheet\'s displayed values, in one commit.',
+                'Push now', function() { runPush(false); });
+        }
 
-            document.getElementById('syncResult').innerHTML = '<div class="loading">Pulling from GitHub...</div>';
-
+        function runPush(overwrite) {
+            var messageInput = document.getElementById('pushMessage');
+            startAction('syncResult', 'Pushing to GitHub...');
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('syncResult', result.message);
+                    finishAction();
+                    if (result && result.needsConfirmation) {
+                        clearResult('syncResult');
+                        askConfirm('sync', result.error, 'Push anyway', function() { runPush(true); });
+                    } else if (result && result.success) {
+                        showResult('syncResult', result.message, 'success');
                         loadStatus();
-                        loadHistory();
                     } else {
-                        showError(result.error);
+                        showError('syncResult', result && result.error ? result.error : 'Push failed');
                     }
                 })
-                .withFailureHandler(function(error) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    showError(error);
+                .withFailureHandler(actionFailed('syncResult'))
+                .pushToRemote(messageInput.value.trim(), { overwrite: overwrite });
+        }
+
+        // Pull changes (asks first)
+        function pullChanges() {
+            if (!currentStatus || !currentStatus.remoteConfigured) {
+                showError('syncResult', 'Set up GitHub in Settings first.');
+                return;
+            }
+            askConfirm('sync',
+                'Pull the CSV files from ' + targetText() + '? GitSheet only overwrites sheets it created: where one of your own ' +
+                'sheets has the same name, the data goes into a separate "<name> (GitSheet)" sheet. A snapshot is saved first.',
+                'Pull now', runPull);
+        }
+
+        function runPull() {
+            startAction('syncResult', 'Pulling from GitHub...');
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    finishAction();
+                    if (result && result.success) {
+                        showResult('syncResult', result.message, 'success');
+                    } else {
+                        showError('syncResult', result && result.error ? result.error : 'Pull failed');
+                    }
+                    loadStatus();
+                    loadHistory();
                 })
+                .withFailureHandler(actionFailed('syncResult'))
                 .pullFromRemote();
         }
 
         // Verify the saved repository URL and token
         function testConnection() {
-            document.getElementById('syncResult').innerHTML = '<div class="loading">Contacting GitHub...</div>';
+            showResult('syncResult', 'Contacting GitHub...', 'info');
 
             google.script.run
                 .withSuccessHandler(function(result) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    if (result.success) {
-                        showSuccess('syncResult', result.message);
+                    if (result && result.success) {
+                        showResult('syncResult', result.message, 'success');
                     } else {
-                        showError(result.error);
+                        showError('syncResult', result && result.error ? result.error : 'Connection test failed');
                     }
                 })
-                .withFailureHandler(function(error) {
-                    document.getElementById('syncResult').innerHTML = '';
-                    showError(error);
-                })
+                .withFailureHandler(function(error) { showError('syncResult', error); })
                 .testGithubConnection();
         }
 
@@ -729,25 +815,81 @@
             loadHistory();
         }
 
-        // Open settings
+        // Open settings and help
         function openSettings() {
-            google.script.run.showSettings();
+            google.script.run
+                .withFailureHandler(function(error) { showError('footerResult', error); })
+                .showSettings();
+        }
+
+        function openHelp() {
+            google.script.run
+                .withFailureHandler(function(error) { showError('footerResult', error); })
+                .showHelp();
+        }
+
+        // Confirmation panels: the action runs only after the second click.
+        function askConfirm(section, text, label, onYes) {
+            document.getElementById(section + 'ConfirmText').textContent = text;
+            document.getElementById(section + 'ConfirmYes').textContent = label;
+            pendingConfirm[section] = onYes;
+            document.getElementById(section + 'Confirm').style.display = 'block';
+        }
+
+        function confirmYes(section) {
+            var action = pendingConfirm[section];
+            hideConfirm(section);
+            if (action) action();
+        }
+
+        function hideConfirm(section) {
+            pendingConfirm[section] = null;
+            document.getElementById(section + 'Confirm').style.display = 'none';
         }
 
         // Utility functions
-        function showSuccess(elementId, message) {
-            const element = document.getElementById(elementId);
-            const successDiv = document.createElement('div');
-            successDiv.className = 'success';
-            successDiv.textContent = message;
-            element.appendChild(successDiv);
-            setTimeout(() => successDiv.remove(), 3000);
+        function startAction(elementId, text) {
+            setBusy(true);
+            showResult(elementId, text, 'info');
         }
 
-        function showError(error) {
-            const message = error.message || error.toString();
-            console.error('Error:', error);
-            alert('Error: ' + message);
+        function finishAction() {
+            setBusy(false);
+        }
+
+        function actionFailed(elementId) {
+            return function(error) {
+                setBusy(false);
+                showError(elementId, error);
+            };
+        }
+
+        function setBusy(value) {
+            busy = value;
+            document.querySelectorAll('[data-action]').forEach(function(button) { button.disabled = value; });
+        }
+
+        function showResult(elementId, message, type) {
+            var element = document.getElementById(elementId);
+            element.innerHTML = '';
+            var box = document.createElement('div');
+            box.className = 'result ' + type;
+            box.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            box.textContent = message;
+            element.appendChild(box);
+        }
+
+        function clearResult(elementId) {
+            document.getElementById(elementId).innerHTML = '';
+        }
+
+        function showError(elementId, error) {
+            showResult(elementId, 'Error: ' + errorText(error), 'error');
+        }
+
+        function errorText(error) {
+            if (error && error.message) return error.message;
+            return String(error == null ? 'Unknown error' : error);
         }
     </script>
 </body>
