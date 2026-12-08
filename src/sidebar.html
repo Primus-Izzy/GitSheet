@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h2 {
+            color: #24292e;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .status-card {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 4px solid #28a745;
+        }
+
+        .status-unconfigured {
+            border-left-color: #dc3545;
+        }
+
+        .section {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-weight: bold;
+            color: #24292e;
+            margin-bottom: 12px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title .icon {
+            margin-right: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            height: 60px;
+            resize: vertical;
+        }
+
+        .btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 4px 2px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #218838;
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 6px 12px;
+            font-size: 12px;
+            margin: 2px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-row .btn {
+            flex: 1;
+        }
+
+        .commit-item {
+            padding: 12px;
+            border: 1px solid #e1e4e8;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            background: #f6f8fa;
+        }
+
+        .commit-message {
+            font-weight: bold;
+            color: #24292e;
+            margin-bottom: 4px;
+        }
+
+        .commit-meta {
+            font-size: 12px;
+            color: #586069;
+            margin-bottom: 8px;
+        }
+
+        .commit-id {
+            font-family: monospace;
+            font-size: 11px;
+            color: #0366d6;
+        }
+
+        .history-container {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .branch-indicator {
+            display: inline-block;
+            background: #0366d6;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            margin-left: 8px;
+        }
+
+        .status-text {
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .status-configured {
+            color: #28a745;
+        }
+
+        .status-unconfigured {
+            color: #dc3545;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .success {
+            color: #28a745;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .error {
+            color: #dc3545;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .changes-indicator {
+            color: #f39c12;
+            font-size: 12px;
+        }
+
+        .no-changes-indicator {
+            color: #28a745;
+            font-size: 12px;
+        }
+
+        .branch-select {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .branch-select select {
+            flex: 1;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>🔀 GitSheet</h2>
+        <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">
+            Git version control for Google Sheets
+        </p>
+    </div>
+
+    <!-- Status Section -->
+    <div id="statusCard" class="status-card">
+        <div id="statusContent" class="loading">
+            Loading repository status...
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <button class="btn btn-small" onclick="quickCommit()">Quick Commit</button>
+        <button class="btn btn-small btn-secondary" onclick="refreshStatus()">Refresh</button>
+    </div>
+
+    <!-- Branch Management -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">🌿</span>
+            Branch Management
+        </div>
+
+        <div class="branch-select">
+            <select id="branchSelect" onchange="switchBranch()">
+                <option value="">Loading branches...</option>
+            </select>
+            <button class="btn btn-small" onclick="showCreateBranch()">New</button>
+        </div>
+
+        <div id="createBranchForm" style="display: none;">
+            <div class="form-group">
+                <label>New Branch Name:</label>
+                <input type="text" id="newBranchName" placeholder="feature/new-analysis">
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-small" onclick="createBranch()">Create</button>
+                <button class="btn btn-small btn-secondary" onclick="hideCreateBranch()">Cancel</button>
+            </div>
+            <div id="branchResult"></div>
+        </div>
+    </div>
+
+    <!-- Commit Section -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">💾</span>
+            Commit Changes
+        </div>
+
+        <div class="form-group">
+            <label>Commit Message:</label>
+            <textarea id="commitMessage" placeholder="Describe your changes..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Author (optional):</label>
+            <input type="text" id="commitAuthor" placeholder="Your name">
+        </div>
+
+        <button class="btn" onclick="commitChanges()">Commit Changes</button>
+        <div id="commitResult"></div>
+    </div>
+
+    <!-- History Section -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">📝</span>
+            Commit History
+            <button class="btn btn-small" onclick="loadHistory()" style="margin-left: auto;">Refresh</button>
+        </div>
+
+        <div class="history-container" id="historyContainer">
+            <div class="loading">Loading commit history...</div>
+        </div>
+    </div>
+
+    <!-- Remote Sync Section -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">🔄</span>
+            Remote Sync
+        </div>
+
+        <div class="btn-row">
+            <button class="btn btn-secondary" onclick="pushChanges()">Push</button>
+            <button class="btn btn-secondary" onclick="pullChanges()">Pull</button>
+        </div>
+        <div id="syncResult"></div>
+    </div>
+
+    <script>
+        let currentStatus = null;
+
+        // Initialize the sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            loadStatus();
+            loadBranches();
+            loadHistory();
+        });
+
+        // Load repository status
+        function loadStatus() {
+            google.script.run
+                .withSuccessHandler(displayStatus)
+                .withFailureHandler(showError)
+                .getRepoStatus();
+        }
+
+        function displayStatus(status) {
+            currentStatus = status;
+            const statusCard = document.getElementById('statusCard');
+            const statusContent = document.getElementById('statusContent');
+
+            if (status.configured) {
+                statusCard.className = 'status-card';
+                statusContent.innerHTML = `
+                    <div class="status-text status-configured">✅ Repository Configured</div>
+                    <div style="font-size: 12px; color: #666;">
+                        <strong>Repository:</strong> ${status.repoUrl}<br>
+                        <strong>Branch:</strong> ${status.currentBranch}<br>
+                        <strong>Last Commit:</strong> ${status.lastCommit}<br>
+                        <strong>User:</strong> ${status.userName}
+                    </div>
+                    <div style="margin-top: 8px;">
+                        ${status.hasUncommittedChanges ?
+                            '<span class="changes-indicator">⚠️ Uncommitted changes detected</span>' :
+                            '<span class="no-changes-indicator">✅ Working tree clean</span>'
+                        }
+                    </div>
+                `;
+            } else {
+                statusCard.className = 'status-card status-unconfigured';
+                statusContent.innerHTML = `
+                    <div class="status-text status-unconfigured">❌ Repository Not Configured</div>
+                    <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
+                        ${status.error || 'Configure GitHub integration in Settings to get started.'}
+                    </div>
+                    <button class="btn btn-small" onclick="openSettings()">Open Settings</button>
+                `;
+            }
+        }
+
+        // Load branches
+        function loadBranches() {
+            google.script.run
+                .withSuccessHandler(function(branches) {
+                    const select = document.getElementById('branchSelect');
+                    select.innerHTML = '';
+
+                    branches.forEach(branch => {
+                        const option = new Option(branch, branch);
+                        if (currentStatus && branch === currentStatus.currentBranch) {
+                            option.selected = true;
+                        }
+                        select.add(option);
+                    });
+                })
+                .withFailureHandler(showError)
+                .getBranches();
+        }
+
+        // Switch branch
+        function switchBranch() {
+            const branchName = document.getElementById('branchSelect').value;
+            if (!branchName) return;
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('branchResult', result.message);
+                        loadStatus();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .switchBranch(branchName);
+        }
+
+        // Show/hide create branch form
+        function showCreateBranch() {
+            document.getElementById('createBranchForm').style.display = 'block';
+            document.getElementById('newBranchName').focus();
+        }
+
+        function hideCreateBranch() {
+            document.getElementById('createBranchForm').style.display = 'none';
+            document.getElementById('newBranchName').value = '';
+            document.getElementById('branchResult').innerHTML = '';
+        }
+
+        // Create new branch
+        function createBranch() {
+            const branchName = document.getElementById('newBranchName').value.trim();
+            if (!branchName) {
+                showError('Branch name is required');
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('branchResult', result.message);
+                        loadBranches();
+                        hideCreateBranch();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .createBranch(branchName);
+        }
+
+        // Quick commit
+        function quickCommit() {
+            google.script.run
+                .withSuccessHandler(function() {
+                    loadStatus();
+                    loadHistory();
+                })
+                .withFailureHandler(showError)
+                .quickCommit();
+        }
+
+        // Commit changes
+        function commitChanges() {
+            const message = document.getElementById('commitMessage').value.trim();
+            const author = document.getElementById('commitAuthor').value.trim();
+
+            if (!message) {
+                showError('Commit message is required');
+                return;
+            }
+
+            document.getElementById('commitResult').innerHTML = '<div class="loading">Committing changes...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('commitResult', result.message);
+                        document.getElementById('commitMessage').value = '';
+                        document.getElementById('commitAuthor').value = '';
+                        loadStatus();
+                        loadHistory();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .commitChanges(message, author);
+        }
+
+        // Load commit history
+        function loadHistory() {
+            document.getElementById('historyContainer').innerHTML = '<div class="loading">Loading commit history...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        displayHistory(result.commits);
+                    } else {
+                        document.getElementById('historyContainer').innerHTML =
+                            `<div class="error">Failed to load history: ${result.error}</div>`;
+                    }
+                })
+                .withFailureHandler(showError)
+                .getCommitHistory();
+        }
+
+        function displayHistory(commits) {
+            const container = document.getElementById('historyContainer');
+
+            if (commits.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No commits yet</div>';
+                return;
+            }
+
+            let html = '';
+            commits.forEach(commit => {
+                const date = new Date(commit.timestamp).toLocaleString();
+                html += `
+                    <div class="commit-item">
+                        <div class="commit-message">${commit.message}</div>
+                        <div class="commit-meta">
+                            ${commit.author} committed on ${date}
+                            <span class="branch-indicator">${commit.branch}</span>
+                        </div>
+                        <div class="commit-id">
+                            ${commit.id.substring(0, 8)}
+                            <button class="btn btn-small btn-danger" onclick="revertToCommit('${commit.id}')"
+                                    style="float: right; margin-top: -4px;">Revert</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Revert to commit
+        function revertToCommit(commitId) {
+            if (!confirm('Are you sure you want to revert to this commit? This will create a new commit that undoes recent changes.')) {
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('historyContainer', result.message);
+                        loadStatus();
+                        loadHistory();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .revertToCommit(commitId);
+        }
+
+        // Push changes
+        function pushChanges() {
+            document.getElementById('syncResult').innerHTML = '<div class="loading">Pushing to remote...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('syncResult', result.message);
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .pushToRemote();
+        }
+
+        // Pull changes
+        function pullChanges() {
+            document.getElementById('syncResult').innerHTML = '<div class="loading">Pulling from remote...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('syncResult', result.message);
+                        loadStatus();
+                        loadHistory();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .pullFromRemote();
+        }
+
+        // Refresh status
+        function refreshStatus() {
+            loadStatus();
+            loadBranches();
+            loadHistory();
+        }
+
+        // Open settings
+        function openSettings() {
+            google.script.run.showSettings();
+        }
+
+        // Utility functions
+        function showSuccess(elementId, message) {
+            const element = document.getElementById(elementId);
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            element.appendChild(successDiv);
+            setTimeout(() => successDiv.remove(), 3000);
+        }
+
+        function showError(error) {
+            const message = error.message || error.toString();
+            console.error('Error:', error);
+            alert('Error: ' + message);
+        }
+    </script>
+</body>
+</html>

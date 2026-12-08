@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h2 {
+            color: #24292e;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            color: #24292e;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #0366d6;
+            box-shadow: 0 0 0 2px rgba(3, 102, 214, 0.2);
+        }
+
+        .form-group small {
+            display: block;
+            margin-top: 4px;
+            color: #666;
+            font-size: 12px;
+        }
+
+        .btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .btn:hover {
+            background: #218838;
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .success {
+            color: #28a745;
+            font-size: 14px;
+            margin-top: 12px;
+            padding: 8px;
+            background: #d4edda;
+            border-radius: 4px;
+        }
+
+        .error {
+            color: #dc3545;
+            font-size: 14px;
+            margin-top: 12px;
+            padding: 8px;
+            background: #f8d7da;
+            border-radius: 4px;
+        }
+
+        .info-box {
+            background: #e9ecef;
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .info-box h3 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #495057;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .button-row .btn {
+            flex: 1;
+            width: auto;
+        }
+
+        .token-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .token-configured {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .token-not-configured {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>⚙️ GitSheet Settings</h2>
+        </div>
+
+        <div class="info-box">
+            <h3>Setup Instructions</h3>
+            <ol>
+                <li>Create a GitHub repository for your spreadsheet data</li>
+                <li>Generate a Personal Access Token in GitHub Settings</li>
+                <li>Enter your repository URL and token below</li>
+                <li>Configure your Git user information</li>
+            </ol>
+        </div>
+
+        <form id="settingsForm">
+            <div class="form-group">
+                <label for="repoUrl">GitHub Repository URL:</label>
+                <input type="url" id="repoUrl" placeholder="https://github.com/username/repository">
+                <small>The GitHub repository where your spreadsheet versions will be stored</small>
+            </div>
+
+            <div class="form-group">
+                <label for="githubToken">
+                    GitHub Personal Access Token:
+                    <span id="tokenStatus" class="token-status token-not-configured">Not configured</span>
+                </label>
+                <input type="password" id="githubToken" placeholder="Enter your GitHub token">
+                <small>Generate a token at: GitHub Settings → Developer settings → Personal access tokens</small>
+            </div>
+
+            <div class="form-group">
+                <label for="userName">Git User Name:</label>
+                <input type="text" id="userName" placeholder="Your Name">
+                <small>Name to appear in commit history</small>
+            </div>
+
+            <div class="form-group">
+                <label for="userEmail">Git User Email:</label>
+                <input type="email" id="userEmail" placeholder="your.email@example.com">
+                <small>Email to appear in commit history</small>
+            </div>
+
+            <div class="button-row">
+                <button type="button" class="btn" onclick="saveSettings()">Save Settings</button>
+                <button type="button" class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+            </div>
+
+            <div id="settingsResult"></div>
+        </form>
+    </div>
+
+    <script>
+        // Load current settings when dialog opens
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCurrentSettings();
+        });
+
+        function loadCurrentSettings() {
+            google.script.run
+                .withSuccessHandler(function(settings) {
+                    document.getElementById('repoUrl').value = settings.repoUrl || '';
+                    document.getElementById('userName').value = settings.userName || '';
+                    document.getElementById('userEmail').value = settings.userEmail || '';
+
+                    // Update token status
+                    const tokenStatus = document.getElementById('tokenStatus');
+                    if (settings.hasGithubToken) {
+                        tokenStatus.textContent = 'Configured';
+                        tokenStatus.className = 'token-status token-configured';
+                        document.getElementById('githubToken').placeholder = 'Token is set (enter new token to change)';
+                    } else {
+                        tokenStatus.textContent = 'Not configured';
+                        tokenStatus.className = 'token-status token-not-configured';
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Failed to load settings:', error);
+                })
+                .getSettings();
+        }
+
+        function saveSettings() {
+            const settings = {
+                repoUrl: document.getElementById('repoUrl').value.trim(),
+                githubToken: document.getElementById('githubToken').value.trim(),
+                userName: document.getElementById('userName').value.trim(),
+                userEmail: document.getElementById('userEmail').value.trim()
+            };
+
+            // Basic validation
+            if (!settings.repoUrl) {
+                showError('Repository URL is required');
+                return;
+            }
+
+            if (!settings.userName || !settings.userEmail) {
+                showError('User name and email are required');
+                return;
+            }
+
+            // Validate repository URL format
+            try {
+                const url = new URL(settings.repoUrl);
+                if (!url.hostname.includes('github.com')) {
+                    showError('Please enter a valid GitHub repository URL');
+                    return;
+                }
+            } catch (e) {
+                showError('Please enter a valid repository URL');
+                return;
+            }
+
+            document.getElementById('settingsResult').innerHTML = '<div style="text-align: center; color: #666;">Saving settings...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess(result.message);
+                        // Reload status to show updated token status
+                        setTimeout(loadCurrentSettings, 1000);
+                    } else {
+                        showError(result.error || 'Failed to save settings');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('Error saving settings: ' + error.toString());
+                })
+                .saveSettings(settings);
+        }
+
+        function closeSettings() {
+            google.script.host.close();
+        }
+
+        function showSuccess(message) {
+            const resultDiv = document.getElementById('settingsResult');
+            resultDiv.innerHTML = `<div class="success">${message}</div>`;
+        }
+
+        function showError(message) {
+            const resultDiv = document.getElementById('settingsResult');
+            resultDiv.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        // Handle Enter key in form
+        document.getElementById('settingsForm').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveSettings();
+            }
+        });
+    </script>
+</body>
+</html>
