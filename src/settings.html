@@ -168,18 +168,21 @@
         <div class="info-box">
             <h3>Setup Instructions</h3>
             <ol>
-                <li>Create a GitHub repository for your spreadsheet data</li>
-                <li>Generate a Personal Access Token in GitHub Settings</li>
-                <li>Enter your repository URL and token below</li>
-                <li>Configure your Git user information</li>
+                <li>Create a GitHub repository with at least one commit in it</li>
+                <li>Generate a Personal Access Token with <strong>Contents: read and write</strong> on that repository</li>
+                <li>Enter the repository URL and token below, then press Test Connection</li>
             </ol>
+            <p style="margin-top: 8px;">
+                Snapshots work without any of this — GitHub settings are only needed for Push and Pull.
+                Your token is stored in your own user properties, so other editors of this spreadsheet cannot read it.
+            </p>
         </div>
 
         <form id="settingsForm">
             <div class="form-group">
                 <label for="repoUrl">GitHub Repository URL:</label>
                 <input type="url" id="repoUrl" placeholder="https://github.com/username/repository">
-                <small>The GitHub repository where your spreadsheet versions will be stored</small>
+                <small>Leave empty to disable GitHub sync</small>
             </div>
 
             <div class="form-group">
@@ -188,24 +191,35 @@
                     <span id="tokenStatus" class="token-status token-not-configured">Not configured</span>
                 </label>
                 <input type="password" id="githubToken" placeholder="Enter your GitHub token">
-                <small>Generate a token at: GitHub Settings → Developer settings → Personal access tokens</small>
+                <small>GitHub Settings → Developer settings → Personal access tokens. Stored per user, never in the document.</small>
             </div>
 
             <div class="form-group">
-                <label for="userName">Git User Name:</label>
+                <label for="pathPrefix">Folder inside the repository (optional):</label>
+                <input type="text" id="pathPrefix" placeholder="data/sheets">
+                <small>CSV files are written here. Leave empty to use the repository root.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="userName">Commit Author Name:</label>
                 <input type="text" id="userName" placeholder="Your Name">
-                <small>Name to appear in commit history</small>
+                <small>Recorded on snapshots and sent to GitHub as the committer</small>
             </div>
 
             <div class="form-group">
-                <label for="userEmail">Git User Email:</label>
+                <label for="userEmail">Commit Author Email:</label>
                 <input type="email" id="userEmail" placeholder="your.email@example.com">
-                <small>Email to appear in commit history</small>
+                <small>GitHub rejects invalid committer emails — leave both fields empty to use the token owner's identity</small>
             </div>
 
             <div class="button-row">
                 <button type="button" class="btn" onclick="saveSettings()">Save Settings</button>
+                <button type="button" class="btn btn-secondary" onclick="testConnection()">Test Connection</button>
                 <button type="button" class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+            </div>
+
+            <div class="button-row">
+                <button type="button" class="btn btn-secondary" onclick="removeToken()">Remove my saved token</button>
             </div>
 
             <div id="settingsResult"></div>
@@ -213,6 +227,8 @@
     </div>
 
     <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
         // Load current settings when dialog opens
         document.addEventListener('DOMContentLoaded', function() {
             loadCurrentSettings();
@@ -224,6 +240,7 @@
                     document.getElementById('repoUrl').value = settings.repoUrl || '';
                     document.getElementById('userName').value = settings.userName || '';
                     document.getElementById('userEmail').value = settings.userEmail || '';
+                    document.getElementById('pathPrefix').value = settings.pathPrefix || '';
 
                     // Update token status
                     const tokenStatus = document.getElementById('tokenStatus');
@@ -247,29 +264,17 @@
                 repoUrl: document.getElementById('repoUrl').value.trim(),
                 githubToken: document.getElementById('githubToken').value.trim(),
                 userName: document.getElementById('userName').value.trim(),
-                userEmail: document.getElementById('userEmail').value.trim()
+                userEmail: document.getElementById('userEmail').value.trim(),
+                pathPrefix: document.getElementById('pathPrefix').value.trim()
             };
 
-            // Basic validation
-            if (!settings.repoUrl) {
-                showError('Repository URL is required');
+            if (settings.repoUrl && !/^https?:\/\/(www\.)?github\.com\/[^\/]+\/[^\/]+\/?$/.test(settings.repoUrl.replace(/\.git$/, ''))) {
+                showError('Repository URL must look like https://github.com/owner/repository');
                 return;
             }
 
-            if (!settings.userName || !settings.userEmail) {
-                showError('User name and email are required');
-                return;
-            }
-
-            // Validate repository URL format
-            try {
-                const url = new URL(settings.repoUrl);
-                if (!url.hostname.includes('github.com')) {
-                    showError('Please enter a valid GitHub repository URL');
-                    return;
-                }
-            } catch (e) {
-                showError('Please enter a valid repository URL');
+            if ((settings.userName && !settings.userEmail) || (!settings.userName && settings.userEmail)) {
+                showError('Set both the author name and email, or leave both empty');
                 return;
             }
 
@@ -279,8 +284,8 @@
                 .withSuccessHandler(function(result) {
                     if (result.success) {
                         showSuccess(result.message);
-                        // Reload status to show updated token status
-                        setTimeout(loadCurrentSettings, 1000);
+                        document.getElementById('githubToken').value = '';
+                        loadCurrentSettings();
                     } else {
                         showError(result.error || 'Failed to save settings');
                     }
@@ -291,18 +296,55 @@
                 .saveSettings(settings);
         }
 
+        function testConnection() {
+            document.getElementById('settingsResult').innerHTML = '<div style="text-align: center; color: #666;">Contacting GitHub...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess(result.message);
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('Error contacting GitHub: ' + error.toString());
+                })
+                .testGithubConnection();
+        }
+
+        function removeToken() {
+            if (!confirm('Remove the GitHub token saved for your account? Push and Pull will stop working until you enter a new one.')) {
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('Token removed.');
+                        loadCurrentSettings();
+                    } else {
+                        showError(result.error || 'Failed to remove token');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    showError('Error removing token: ' + error.toString());
+                })
+                .saveSettings({ clearToken: true });
+        }
+
         function closeSettings() {
             google.script.host.close();
         }
 
         function showSuccess(message) {
             const resultDiv = document.getElementById('settingsResult');
-            resultDiv.innerHTML = `<div class="success">${message}</div>`;
+            resultDiv.innerHTML = `<div class="success">${escapeHtml(message)}</div>`;
         }
 
         function showError(message) {
             const resultDiv = document.getElementById('settingsResult');
-            resultDiv.innerHTML = `<div class="error">${message}</div>`;
+            resultDiv.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
         }
 
         // Handle Enter key in form

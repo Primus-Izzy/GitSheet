@@ -234,13 +234,30 @@
             gap: 8px;
             margin-bottom: 16px;
         }
+
+        .notice {
+            background: #fff8e1;
+            border: 1px solid #ffe0a3;
+            border-radius: 4px;
+            padding: 8px 10px;
+            font-size: 12px;
+            color: #6b5200;
+            line-height: 1.4;
+            margin-bottom: 12px;
+        }
+
+        .muted {
+            font-size: 12px;
+            color: #586069;
+            line-height: 1.4;
+        }
     </style>
 </head>
 <body>
     <div class="header">
         <h2>🔀 GitSheet</h2>
         <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">
-            Git version control for Google Sheets
+            Snapshots stored in this spreadsheet, plus CSV sync to GitHub
         </p>
     </div>
 
@@ -265,7 +282,7 @@
         </div>
 
         <div class="branch-select">
-            <select id="branchSelect" onchange="switchBranch()">
+            <select id="branchSelect" onchange="switchBranch()" aria-label="Select branch">
                 <option value="">Loading branches...</option>
             </select>
             <button class="btn btn-small" onclick="showCreateBranch()">New</button>
@@ -273,7 +290,7 @@
 
         <div id="createBranchForm" style="display: none;">
             <div class="form-group">
-                <label>New Branch Name:</label>
+                <label for="newBranchName">New Branch Name:</label>
                 <input type="text" id="newBranchName" placeholder="feature/new-analysis">
             </div>
             <div class="btn-row">
@@ -288,20 +305,25 @@
     <div class="section">
         <div class="section-title">
             <span class="icon">💾</span>
-            Commit Changes
+            Take a Snapshot
+        </div>
+
+        <div class="muted" style="margin-bottom: 10px;">
+            Stores the values and formulas of every sheet inside this spreadsheet.
+            Nothing is sent to GitHub until you press Push.
         </div>
 
         <div class="form-group">
-            <label>Commit Message:</label>
+            <label for="commitMessage">Commit Message:</label>
             <textarea id="commitMessage" placeholder="Describe your changes..."></textarea>
         </div>
 
         <div class="form-group">
-            <label>Author (optional):</label>
+            <label for="commitAuthor">Author (optional):</label>
             <input type="text" id="commitAuthor" placeholder="Your name">
         </div>
 
-        <button class="btn" onclick="commitChanges()">Commit Changes</button>
+        <button class="btn" onclick="commitChanges()">Save Snapshot</button>
         <div id="commitResult"></div>
     </div>
 
@@ -309,12 +331,12 @@
     <div class="section">
         <div class="section-title">
             <span class="icon">📝</span>
-            Commit History
+            Snapshot History
             <button class="btn btn-small" onclick="loadHistory()" style="margin-left: auto;">Refresh</button>
         </div>
 
         <div class="history-container" id="historyContainer">
-            <div class="loading">Loading commit history...</div>
+            <div class="loading">Loading snapshot history...</div>
         </div>
     </div>
 
@@ -322,17 +344,42 @@
     <div class="section">
         <div class="section-title">
             <span class="icon">🔄</span>
-            Remote Sync
+            GitHub Sync
         </div>
 
-        <div class="btn-row">
-            <button class="btn btn-secondary" onclick="pushChanges()">Push</button>
-            <button class="btn btn-secondary" onclick="pullChanges()">Pull</button>
+        <div id="syncUnconfigured" class="notice" style="display: none;">
+            GitHub is not set up yet. Add a repository URL and a Personal Access Token
+            in Settings to enable Push and Pull.
+            <div style="margin-top: 8px;">
+                <button class="btn btn-small btn-secondary" onclick="openSettings()">Open Settings</button>
+            </div>
         </div>
+
+        <div id="syncControls" style="display: none;">
+            <div class="notice">
+                Push writes one CSV file per sheet to the repository. CSV stores displayed
+                text only — formulas, formatting and cell types are not preserved on GitHub.
+                Pull overwrites sheet contents with those CSV files.
+            </div>
+
+            <div class="form-group">
+                <label for="pushMessage">GitHub commit message (optional):</label>
+                <input type="text" id="pushMessage" placeholder="Update from Google Sheets">
+            </div>
+
+            <div class="btn-row">
+                <button class="btn btn-secondary" onclick="pushChanges()">Push</button>
+                <button class="btn btn-danger" onclick="pullChanges()">Pull</button>
+            </div>
+            <button class="btn btn-secondary btn-small" onclick="testConnection()" style="width: 100%; margin-top: 8px;">Test Connection</button>
+        </div>
+
         <div id="syncResult"></div>
     </div>
 
     <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
         let currentStatus = null;
 
         // Initialize the sidebar
@@ -355,33 +402,53 @@
             const statusCard = document.getElementById('statusCard');
             const statusContent = document.getElementById('statusContent');
 
-            if (status.configured) {
-                statusCard.className = 'status-card';
-                statusContent.innerHTML = `
-                    <div class="status-text status-configured">✅ Repository Configured</div>
-                    <div style="font-size: 12px; color: #666;">
-                        <strong>Repository:</strong> ${status.repoUrl}<br>
-                        <strong>Branch:</strong> ${status.currentBranch}<br>
-                        <strong>Last Commit:</strong> ${status.lastCommit}<br>
-                        <strong>User:</strong> ${status.userName}
-                    </div>
-                    <div style="margin-top: 8px;">
-                        ${status.hasUncommittedChanges ?
-                            '<span class="changes-indicator">⚠️ Uncommitted changes detected</span>' :
-                            '<span class="no-changes-indicator">✅ Working tree clean</span>'
-                        }
-                    </div>
-                `;
-            } else {
+            if (status.error) {
                 statusCard.className = 'status-card status-unconfigured';
-                statusContent.innerHTML = `
-                    <div class="status-text status-unconfigured">❌ Repository Not Configured</div>
-                    <div style="font-size: 12px; color: #666; margin-bottom: 8px;">
-                        ${status.error || 'Configure GitHub integration in Settings to get started.'}
-                    </div>
-                    <button class="btn btn-small" onclick="openSettings()">Open Settings</button>
-                `;
+                statusContent.innerHTML =
+                    '<div class="status-text status-unconfigured">Status unavailable</div>' +
+                    '<div class="muted">' + escapeHtml(status.error) + '</div>';
+                toggleSyncControls(false);
+                return;
             }
+
+            let changeLine;
+            if (status.hasUncommittedChanges === true) {
+                changeLine = '<span class="changes-indicator">⚠️ Changes since the last snapshot</span>';
+            } else if (status.hasUncommittedChanges === false) {
+                changeLine = '<span class="no-changes-indicator">✅ Matches the latest snapshot</span>';
+            } else {
+                changeLine = '<span class="changes-indicator">❔ Snapshot comparison unavailable</span>';
+            }
+
+            const remoteLine = status.remoteConfigured
+                ? '<span class="status-configured">✅ GitHub: ' + escapeHtml(status.repoUrl) + '</span>'
+                : '<span class="status-unconfigured">⛔ GitHub not configured' +
+                  (status.repoUrl && !status.hasToken ? ' (repository set, token missing)' : '') + '</span>';
+
+            statusCard.className = status.remoteConfigured ? 'status-card' : 'status-card status-unconfigured';
+            statusContent.innerHTML =
+                '<div class="status-text">' + remoteLine + '</div>' +
+                '<div class="muted">' +
+                    '<strong>Branch:</strong> ' + escapeHtml(status.currentBranch) + '<br>' +
+                    '<strong>Last snapshot:</strong> ' + escapeHtml(status.lastCommit) + '<br>' +
+                    '<strong>Author name:</strong> ' + escapeHtml(status.userName) +
+                    (status.lastPush ? '<br><strong>Last push:</strong> ' + escapeHtml(formatDate(status.lastPush)) : '') +
+                    (status.lastPull ? '<br><strong>Last pull:</strong> ' + escapeHtml(formatDate(status.lastPull)) : '') +
+                '</div>' +
+                '<div style="margin-top: 8px;">' + changeLine + '</div>' +
+                (status.changeCheckNote ? '<div class="muted">' + escapeHtml(status.changeCheckNote) + '</div>' : '');
+
+            toggleSyncControls(!!status.remoteConfigured);
+        }
+
+        function toggleSyncControls(configured) {
+            document.getElementById('syncControls').style.display = configured ? 'block' : 'none';
+            document.getElementById('syncUnconfigured').style.display = configured ? 'none' : 'block';
+        }
+
+        function formatDate(iso) {
+            const d = new Date(iso);
+            return isNaN(d.getTime()) ? iso : d.toLocaleString();
         }
 
         // Load branches
@@ -457,13 +524,21 @@
 
         // Quick commit
         function quickCommit() {
+            document.getElementById('commitResult').innerHTML = '<div class="loading">Saving snapshot...</div>';
+
             google.script.run
-                .withSuccessHandler(function() {
-                    loadStatus();
-                    loadHistory();
+                .withSuccessHandler(function(result) {
+                    document.getElementById('commitResult').innerHTML = '';
+                    if (result && result.success) {
+                        showSuccess('commitResult', result.message);
+                        loadStatus();
+                        loadHistory();
+                    } else {
+                        showError(result && result.error ? result.error : 'Snapshot failed');
+                    }
                 })
                 .withFailureHandler(showError)
-                .quickCommit();
+                .commitChanges('Auto-commit: ' + new Date().toLocaleString());
         }
 
         // Commit changes
@@ -476,10 +551,11 @@
                 return;
             }
 
-            document.getElementById('commitResult').innerHTML = '<div class="loading">Committing changes...</div>';
+            document.getElementById('commitResult').innerHTML = '<div class="loading">Saving snapshot...</div>';
 
             google.script.run
                 .withSuccessHandler(function(result) {
+                    document.getElementById('commitResult').innerHTML = '';
                     if (result.success) {
                         showSuccess('commitResult', result.message);
                         document.getElementById('commitMessage').value = '';
@@ -494,9 +570,9 @@
                 .commitChanges(message, author);
         }
 
-        // Load commit history
+        // Load snapshot history
         function loadHistory() {
-            document.getElementById('historyContainer').innerHTML = '<div class="loading">Loading commit history...</div>';
+            document.getElementById('historyContainer').innerHTML = '<div class="loading">Loading snapshot history...</div>';
 
             google.script.run
                 .withSuccessHandler(function(result) {
@@ -504,7 +580,7 @@
                         displayHistory(result.commits);
                     } else {
                         document.getElementById('historyContainer').innerHTML =
-                            `<div class="error">Failed to load history: ${result.error}</div>`;
+                            `<div class="error">Failed to load history: ${escapeHtml(result.error)}</div>`;
                     }
                 })
                 .withFailureHandler(showError)
@@ -515,74 +591,102 @@
             const container = document.getElementById('historyContainer');
 
             if (commits.length === 0) {
-                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No commits yet</div>';
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No snapshots yet</div>';
                 return;
             }
 
             let html = '';
-            commits.forEach(commit => {
+            commits.forEach((commit, index) => {
                 const date = new Date(commit.timestamp).toLocaleString();
                 html += `
                     <div class="commit-item">
-                        <div class="commit-message">${commit.message}</div>
+                        <div class="commit-message">${escapeHtml(commit.message)}</div>
                         <div class="commit-meta">
-                            ${commit.author} committed on ${date}
-                            <span class="branch-indicator">${commit.branch}</span>
+                            ${escapeHtml(commit.author)} on ${escapeHtml(date)}
+                            <span class="branch-indicator">${escapeHtml(commit.branch)}</span>
                         </div>
+                        <div class="commit-meta">${escapeHtml(commit.sheets)} sheet(s), ${escapeHtml(commit.chars)} characters</div>
                         <div class="commit-id">
-                            ${commit.id.substring(0, 8)}
-                            <button class="btn btn-small btn-danger" onclick="revertToCommit('${commit.id}')"
-                                    style="float: right; margin-top: -4px;">Revert</button>
+                            ${escapeHtml(commit.id.substring(0, 8))}
+                            <button class="btn btn-small btn-danger restore-commit-btn" data-commit-index="${index}"
+                                    style="float: right; margin-top: -4px;">Restore</button>
                         </div>
                     </div>
                 `;
             });
 
             container.innerHTML = html;
+
+            container.querySelectorAll('.restore-commit-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const commit = commits[parseInt(this.getAttribute('data-commit-index'), 10)];
+                    if (commit) {
+                        restoreCommit(commit.id, commit.message);
+                    }
+                });
+            });
         }
 
-        // Revert to commit
-        function revertToCommit(commitId) {
-            if (!confirm('Are you sure you want to revert to this commit? This will create a new commit that undoes recent changes.')) {
+        // Restore a snapshot
+        function restoreCommit(commitId, commitMessage) {
+            if (!confirm('Restore "' + commitMessage + '"?\n\nThis overwrites the current contents of every sheet stored in that snapshot. ' +
+                         'A snapshot of the current state is saved first so you can undo it.')) {
                 return;
             }
 
+            document.getElementById('historyContainer').innerHTML = '<div class="loading">Restoring snapshot...</div>';
+
             google.script.run
                 .withSuccessHandler(function(result) {
+                    loadStatus();
+                    loadHistory();
                     if (result.success) {
-                        showSuccess('historyContainer', result.message);
-                        loadStatus();
-                        loadHistory();
+                        showSuccess('commitResult', result.message);
                     } else {
                         showError(result.error);
                     }
                 })
-                .withFailureHandler(showError)
-                .revertToCommit(commitId);
+                .withFailureHandler(function(error) {
+                    loadHistory();
+                    showError(error);
+                })
+                .restoreCommit(commitId);
         }
 
         // Push changes
         function pushChanges() {
-            document.getElementById('syncResult').innerHTML = '<div class="loading">Pushing to remote...</div>';
+            const messageInput = document.getElementById('pushMessage');
+            document.getElementById('syncResult').innerHTML = '<div class="loading">Pushing to GitHub...</div>';
 
             google.script.run
                 .withSuccessHandler(function(result) {
+                    document.getElementById('syncResult').innerHTML = '';
                     if (result.success) {
                         showSuccess('syncResult', result.message);
+                        loadStatus();
                     } else {
                         showError(result.error);
                     }
                 })
-                .withFailureHandler(showError)
-                .pushToRemote();
+                .withFailureHandler(function(error) {
+                    document.getElementById('syncResult').innerHTML = '';
+                    showError(error);
+                })
+                .pushToRemote(messageInput ? messageInput.value.trim() : '');
         }
 
         // Pull changes
         function pullChanges() {
-            document.getElementById('syncResult').innerHTML = '<div class="loading">Pulling from remote...</div>';
+            if (!confirm('Pull from GitHub?\n\nThis replaces the contents of the matching sheets with the CSV files in the repository. ' +
+                         'Formulas and formatting in those sheets will be lost. A snapshot is saved first.')) {
+                return;
+            }
+
+            document.getElementById('syncResult').innerHTML = '<div class="loading">Pulling from GitHub...</div>';
 
             google.script.run
                 .withSuccessHandler(function(result) {
+                    document.getElementById('syncResult').innerHTML = '';
                     if (result.success) {
                         showSuccess('syncResult', result.message);
                         loadStatus();
@@ -591,8 +695,31 @@
                         showError(result.error);
                     }
                 })
-                .withFailureHandler(showError)
+                .withFailureHandler(function(error) {
+                    document.getElementById('syncResult').innerHTML = '';
+                    showError(error);
+                })
                 .pullFromRemote();
+        }
+
+        // Verify the saved repository URL and token
+        function testConnection() {
+            document.getElementById('syncResult').innerHTML = '<div class="loading">Contacting GitHub...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('syncResult').innerHTML = '';
+                    if (result.success) {
+                        showSuccess('syncResult', result.message);
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    document.getElementById('syncResult').innerHTML = '';
+                    showError(error);
+                })
+                .testGithubConnection();
         }
 
         // Refresh status
