@@ -12,7 +12,7 @@ Check the classification Google shows for each scope on the consent screen's Dat
 
 ## 1. Prepare your computer (once)
 
-1. Install [Node.js](https://nodejs.org) 20 or later and [Git](https://git-scm.com).
+1. Install [Node.js](https://nodejs.org) 22 or later and [Git](https://git-scm.com).
 2. Turn on the Apps Script API for your Google account: <https://script.google.com/home/usersettings>.
 3. In this folder: `npm install`, then `npm run deploy -- login` (opens a browser to sign in).
 
@@ -31,8 +31,10 @@ written for GitSheet and served by GitHub Pages:
 They are published from the `Primus-Izzy.github.io` repository (Settings > Pages > Deploy from
 branch `main`, folder `/`). For the OAuth consent screen, Google must see that you own the domain:
 in [Google Search Console](https://search.google.com/search-console) add the URL-prefix property
-`https://primus-izzy.github.io/`, choose *HTML file* verification, commit the downloaded file to the root of the
-`Primus-Izzy.github.io` repository, and press Verify. One verification covers all add-ons.
+`https://primus-izzy.github.io/`, choose *HTML file* verification, and put the downloaded file in `publish/site-extra/` of
+the GSheet-Addons repository (the website is rebuilt from that repository each time it is published,
+so a file committed straight to `Primus-Izzy.github.io` would be removed). Once the website has been
+published again with the file, press Verify. One verification covers all add-ons.
 
 ## 3. Create the Apps Script project
 
@@ -67,9 +69,9 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 
 | Scope | What users see | Justification to paste |
 |---|---|---|
-| `https://www.googleapis.com/auth/script.container.ui` | Display and run third-party web content in prompts and sidebars inside Google applications | Shows the GitSheet menu, the sidebar and the Settings and Help dialogs inside Google Sheets. |
-| `https://www.googleapis.com/auth/spreadsheets.currentonly` | View and manage the spreadsheet you use the add-on in | Reads the tracked sheets to create commits and writes them when the user pulls or restores a version. Only the spreadsheet in which the add-on is used. |
-| `https://www.googleapis.com/auth/script.external_request` | Connect to an external service | Calls the GitHub REST API (api.github.com) to create commits, update branches, list history and download versions from the repository the user configured. |
+| `https://www.googleapis.com/auth/spreadsheets.currentonly` | View and manage the spreadsheet you use the add-on in | Reads the sheets to save snapshots and push CSV files, writes restored and pulled data into sheets GitSheet created, and keeps the snapshots in hidden sheets. Only the spreadsheet in which you use GitSheet. |
+| `https://www.googleapis.com/auth/script.container.ui` | Display and run third-party web content in prompts and sidebars inside Google applications | Shows the GitSheet menu, the sidebar, the Settings dialog, the Push and Pull confirmations and Help inside Google Sheets. |
+| `https://www.googleapis.com/auth/script.external_request` | Connect to an external service | Calls the GitHub REST API at api.github.com to push and pull CSV files, list branches and test the connection, for the repository you configured. The manifest allows no other host. |
 
 - **Verification**: submit the app for verification. Record a short screen video (unlisted YouTube
   link) that shows installing GitSheet, the consent screen with the scopes above, and each feature
@@ -97,7 +99,7 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 | Field | Value |
 |---|---|
 | App name | GitSheet |
-| Short description (200 characters max) | Version your spreadsheet data in a GitHub repository: commit sheets as CSV files, push and pull, browse history, restore old versions, and work with branches and merges. |
+| Short description (200 characters max) | Save snapshots of every sheet's values and formulas and restore them exactly, and push your sheets to a GitHub repository as CSV files in one commit, or pull them back. |
 | Detailed description | the `description` text in `marketplace.json` (copy below) |
 | Category | Office applications |
 | Application icon 128x128 | `docs/assets/icon-128.png` |
@@ -111,35 +113,39 @@ In the Cloud console open **Google Auth Platform** (formerly *OAuth consent scre
 Detailed description to paste:
 
 ```text
-GitSheet brings Git-style version control to Google Sheets, using a GitHub repository you choose. Each commit saves the sheets you track as CSV files in a folder of the repository, so every version of your data is kept with a message, an author and a date, and you can see exactly what changed on GitHub.
+GitSheet does two separate things for a Google Sheets spreadsheet. Snapshots store the values and formulas of every sheet inside the same spreadsheet and restore them exactly. GitHub sync pushes your sheets as CSV files to a repository you choose and pulls them back. GitSheet is not a Git client: it does not compare or merge versions.
 
-Commit and push work like Git: a commit is created in your repository and Push moves the branch. GitSheet never overwrites someone else's work: if the branch on GitHub changed in the meantime, it stops and lets you pull the newer version or keep your commits on a new branch.
+Snapshots need no setup. Save one from the sidebar with a message and an optional author, or with Quick Commit. The newest 20 are kept, and each one is checked before it is restored. Restore never overwrites your own sheets: GitSheet writes into sheets it created, and where one of your sheets has the same name the data goes into a separate "(GitSheet)" sheet next to it. A snapshot of the current state is saved first, so a restore can be undone.
 
-Pull loads the latest version of a branch into your sheets, and the history in the sidebar lets you restore any earlier version, which GitSheet records as a new commit. Create branches to try changes safely, switch between them, and merge one branch into another; GitHub merges the files and GitSheet loads the result.
+Push writes one CSV file per sheet, plus a manifest of the sheet names, to a folder of your repository in a single commit, and skips files that did not change. It asks before it starts, and if those files were changed on GitHub since this spreadsheet last pushed or pulled them, it names them and asks again. Pull loads the CSV files into GitSheet's sheets after saving a snapshot. Values that would run as formulas arrive as text, and text such as 00123 comes back unchanged. CSV holds displayed values only, so use snapshots for an exact copy and GitHub for a readable off-site copy.
 
-Formulas are stored as formulas, dates use your spreadsheet's time zone, and text such as account numbers with leading zeros stays text when it comes back.
+The branch list shows your repository's branches; a branch you add is created on GitHub by your first push to it. Test Connection checks the repository and token you typed before you save them, and tells you when the token can only read. Expired tokens, missing repositories, rate limits and GitHub outages are explained in plain words.
 
-You connect GitSheet with a GitHub personal access token that only needs access to one repository. The token is stored privately for you and never shown again. Spreadsheet data is only sent to the GitHub repository you configure, when you commit.
+Your GitHub personal access token is stored only in your own Google account: other editors of the spreadsheet cannot read or use it, it is never written to the spreadsheet, and Settings shows only its last four characters. GitSheet connects only to api.github.com, and spreadsheet data leaves Google only when you push.
 
 Features:
-- Commit tracked sheets to a GitHub repository as CSV files
-- Separate commit and push steps that never overwrite other people's work
-- Pull the latest version of a branch into your sheets
-- History of versions with links to GitHub
-- Restore any earlier version as a new commit
-- Create, switch and merge branches
-- Detects uncommitted changes in the tracked sheets
-- Keeps formulas, time-zone-correct dates and text that looks like numbers
-- Choose which sheets to track and where they are stored in the repository
-- Personal access token stored privately per user
+- Snapshots of the values and formulas of every sheet, stored in hidden sheets of the same spreadsheet
+- Quick Commit from the menu or the sidebar, with the date in your spreadsheet's time zone
+- Restore any of the newest 20 snapshots exactly, after an automatic backup snapshot
+- Never overwrites your own sheets: restored and pulled data goes into sheets GitSheet created
+- Every snapshot checked with a digest before it is restored
+- Shows whether the workbook still matches the latest snapshot
+- Push your sheets to a GitHub repository as CSV files, in one commit, skipping unchanged files
+- Asks before every push and pull, and again before replacing files changed on GitHub
+- Pull CSV files back into the spreadsheet; formula-like values arrive as text
+- Choose the repository folder, the sheets to push and the commit author
+- Branches: list the repository's branches, add new ones, switch between them
+- Test Connection before saving, with a warning for read-only tokens
+- Personal access token stored privately for each user, shown only as its last four characters
 
 How to use:
-1. Create a GitHub repository and a fine-grained personal access token with Contents: Read and write access to it.
-2. Open Extensions > GitSheet > Settings, enter the repository and the token, and click Test connection.
-3. Open Extensions > GitSheet > Open GitSheet, write a commit message and click Commit.
-4. Click Push to upload your commits to the branch on GitHub.
-5. Use Pull to load changes from GitHub, and Restore in the history to go back to an earlier version.
-6. Create branches and merge them from the Branches section of the sidebar.
+1. Open a spreadsheet and choose Extensions > GitSheet > Open GitSheet.
+2. Under Take a Snapshot, type a message and click Save Snapshot, or click Quick Commit.
+3. To go back, click Restore on a snapshot in Snapshot History and confirm. Your own sheets are not changed; the snapshot goes into sheets GitSheet manages.
+4. To use GitHub, create a repository and a fine-grained personal access token with Contents: Read and write access to that repository only.
+5. Choose Extensions > GitSheet > Settings, enter the repository and the token, optionally a folder and the sheets to push, click Test Connection and then Save Settings.
+6. Click Push in the sidebar and confirm to write your sheets to GitHub as CSV files, or Pull to load them back.
+7. Use New in Branch Management to add a branch, and the branch list to switch the branch that Push and Pull use.
 
 GitSheet is free and open source: https://github.com/Primus-Izzy/GitSheet
 ```
